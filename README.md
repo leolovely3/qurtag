@@ -276,7 +276,9 @@ once, and everything else works (people are emailed at once, as before):
 | `APNS_ENV` | optional; `production` (default; TestFlight and App Store builds) or `sandbox` (builds run from Xcode). A phone registers for the Apple server its build uses and a deployment sends only to phones of its own kind |
 
 `QURTAG_PUSH_RATE_PER_ACCOUNT` (default 30 a minute) and `QURTAG_PUSH_RATE_PER_IP` (120) limit the push routes.
-`QURTAG_APNS_URL` replaces Apple's address and exists for the local tests only.
+`QURTAG_APNS_URL` replaces Apple's address and exists for the local tests only. `apnsFromEnv` takes the function that
+opens its HTTP/2 connection as an optional last argument, defaulting to `http2.connect`; the unit tests pass their own
+and answer as Apple in process, so they need no network port.
 
 **Apple setup.** One APNs Auth Key (Apple Developer, Certificates, Identifiers & Profiles, Keys) serves every
 app of the team, so the company's existing key can be reused. The App ID `app.impactconsultingai.qurtag` needs
@@ -433,7 +435,7 @@ deployed.
 ```bash
 npm install
 npm run typecheck     # app, Vite config and server code
-npm run test:unit     # the finder routes, the payment code, the push code, the tag layout maths and drawn tags (QR codes decoded back), the short code route, with stand-ins
+npm run test:unit     # the finder routes, the payment code, the push code, the tag layout maths and drawn tags (QR codes decoded back), the short code route, with stand-ins; opens no network port, so it runs in a sandbox that refuses them
 npm run test:e2e      # the whole loop, memberships, webhooks, Family, push alerts (with a stand-in Apple server), short codes, moderation, measures and the finder loop (codes, the finder's email, blocks, pause), on a throwaway local Postgres (needs Docker)
 npm run build
 ```
