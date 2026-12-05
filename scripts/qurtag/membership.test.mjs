@@ -262,7 +262,7 @@ await signUp(ana, 'ana@example.com', 'Ana Free');
   const gia = new Person('gia', '10.7.0.9');
   await signUp(gia, 'gia@example.com', 'Gia Android');
   const play = (over) => {
-    const e = rcEvent({ user: gia.id, product: 'app.impactconsultingai.qurtag.plus.yearly:yearly', orig: 'GPA.3311-2222-3333-44444', ...over });
+    const e = rcEvent({ user: gia.id, product: 'qurtag.plus.yearly:yearly', orig: 'GPA.3311-2222-3333-44444', ...over });
     e.event.store = 'PLAY_STORE';
     return e;
   };

@@ -124,8 +124,8 @@ export function Steps({ items }: { items: { title: string; body: string }[] }) {
   return (
     <ol className="flex flex-col gap-qurtag-3">
       {items.map((s, i) => (
-        <li key={s.title} className="flex gap-4 rounded-modal border border-hairline bg-canvas p-5 shadow-card">
-          <span className="grid size-[32px] shrink-0 place-items-center rounded-full bg-ink-900 text-sm font-semibold text-canvas">
+        <li key={s.title} className="flex gap-4 rounded-modal border border-hairline bg-canvas p-5 shadow-card ax:flex-col">
+          <span className="grid size-[2rem] shrink-0 place-items-center rounded-full bg-ink-900 text-sm font-semibold text-canvas">
             {i + 1}
           </span>
           <div className="flex flex-col gap-1 min-w-0">

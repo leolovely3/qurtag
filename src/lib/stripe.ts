@@ -43,7 +43,7 @@ export async function startFinderPayoutOnboarding(input: {
 }
 
 export async function issueAppleWalletPass(itemId: string): Promise<{ ok: boolean; preview?: unknown; error?: string }> {
-  const { data, error } = await notBuilt<any>('issue-apple-pass');
+  const { data, error } = await notBuilt<{ error?: string; pass?: unknown }>('issue-apple-pass');
   void itemId;
   if (error) return { ok: false, error: error.message };
   if (data?.error) return { ok: false, error: data.error };
