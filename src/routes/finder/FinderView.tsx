@@ -23,7 +23,6 @@ import { ReplyEmail, SaveConversation } from './FinderLoop';
 import { usePoll } from '@/lib/realtime';
 import { OWNER_TEST_KEY } from '@/lib/gettingStarted';
 import type { Message } from '@/lib/database.types';
-import { cn } from '@/lib/cn';
 
 /**
  * The page a finder sees after scanning a tag: /find/<tag id>. No account, no app.
@@ -154,7 +153,6 @@ export function FinderView() {
     // Shaped like the page it becomes, so nothing jumps when the tag arrives.
     return (
       <div className="flex flex-col gap-5" role="status" aria-label="Loading this tag">
-        <Skeleton className="h-7 w-40 rounded-pill" />
         <div className="flex flex-col gap-3">
           <Skeleton className="h-8 w-4/5" />
           <Skeleton className="h-4 w-full" />
@@ -231,6 +229,8 @@ export function FinderView() {
   const closed = thread?.status === 'closed';
   const returned = thread?.status === 'reunited';
   const ownerReplied = messages.some((m) => m.sender_kind === 'owner');
+  // The heading follows the latest note, so "The owner replied." goes once the finder has answered.
+  const ownerSpokeLast = messages.length > 0 && messages[messages.length - 1].sender_kind === 'owner';
   const finderNotes = (thread?.messages ?? []).filter((m) => m.sender_kind === 'finder');
   const lastNoteSeen = finderNotes.length > 0 && finderNotes[finderNotes.length - 1].seen === true;
 
@@ -242,16 +242,109 @@ export function FinderView() {
       ? 'The owner has it back.'
       : closed
         ? 'This conversation has ended.'
-        : ownerReplied
+        : ownerSpokeLast
           ? 'The owner replied.'
           : 'Your note was sent.';
   const lead = !talking
-    ? 'Send the owner a short note: where you found it and how they can get it back. You do not need an account or an app, and the owner will not see your phone number or email.'
+    ? 'Tell the owner where it is. No account or app, and they will not see your phone number or email.'
     : returned
       ? 'Thank you for being kind. You helped someone get their thing back.'
       : closed
         ? 'The owner closed this conversation, so you cannot write here any more. Thank you for taking the time. If you still have the item, hand it in where you found it.'
         : 'Replies from the owner show up on this page.';
+
+  const canSave = talking && !closed && !returned && !!token;
+
+  const saveBlock = canSave && (
+    <div key="save" className="flex flex-col gap-4">
+      <SaveConversation tag={tagId} token={token!} code={code} />
+      {(view.emailAvailable || thread?.email_on) && (
+        <ReplyEmail
+          tag={tagId}
+          token={token!}
+          on={!!thread?.email_on}
+          onChange={(on) => setView((v) => (v && v.thread ? { ...v, thread: { ...v.thread, email_on: on } } : v))}
+        />
+      )}
+    </div>
+  );
+
+  // One card: the item, and the owner's words under it. Kept short so the note box is on screen.
+  const itemBlock = (
+    <div key="item" className="rounded-modal border border-hairline bg-canvas p-4 shadow-card">
+      <div className="flex items-center gap-3 ax:flex-col ax:items-start">
+        {item.photo ? (
+          <img src={item.photo} alt={`Photo of the ${item.name}`} className="size-[64px] shrink-0 rounded-card bg-ink-100 object-cover" />
+        ) : (
+          <div className="grid size-[40px] shrink-0 place-items-center rounded-card bg-ink-100 ax:hidden">
+            <Package size={20} strokeWidth={1.5} className="text-muted" aria-hidden />
+          </div>
+        )}
+        <div className="min-w-0 flex-1">
+          <p className="sr-only">The item</p>
+          <h2 className="break-words text-lg font-semibold leading-snug text-ink-900 text-balance">{item.name}</h2>
+        </div>
+      </div>
+      {item.reward_text && (
+        <aside className="mt-3 flex items-start gap-2 border-t border-hairline pt-3">
+          <Gift size={18} strokeWidth={1.75} className="mt-1 shrink-0 text-signal-700 ax:hidden" aria-hidden />
+          <div className="min-w-0 flex-1">
+            <p className="sr-only">A word from the owner</p>
+            <p className="break-words text-base text-ink-900 text-pretty">{item.reward_text}</p>
+            <p className="mt-0.5 text-xs text-muted">Any thank-you is between you and the owner. QuR Tag does not handle money.</p>
+          </div>
+        </aside>
+      )}
+    </div>
+  );
+
+  const conversationBlock = talking && (
+    <div key="conversation" className="flex flex-col gap-3 rounded-modal border border-hairline bg-canvas p-4">
+      <h2 className="text-sm font-semibold text-ink-700">Conversation</h2>
+      <ThreadView messages={messages} viewerKind="finder" />
+      {lastNoteSeen && (
+        <p className="flex items-center justify-end gap-1.5 text-sm text-muted">
+          <Eye size={14} strokeWidth={1.75} aria-hidden />
+          Seen by the owner
+        </p>
+      )}
+    </div>
+  );
+
+  const composerBlock =
+    !testMode && !talking && item.paused ? (
+      <div key="paused" role="status" className="flex items-start gap-3 rounded-modal border border-hairline bg-paper p-4">
+        <PauseCircle size={20} strokeWidth={1.75} className="mt-0.5 shrink-0 text-ink-700" aria-hidden />
+        <p className="text-base text-ink-900 text-pretty">
+          The owner is not taking new notes on this tag right now. If you have the item, please hand it in where you
+          found it, such as a front desk, staff or lost property.
+        </p>
+      </div>
+    ) : testMode || closed ? null : (
+      <div key="composer" className="flex flex-col gap-2">
+        <MessageComposer
+          label={talking ? 'Write another note' : 'Send a note to the owner'}
+          placeholder={talking ? 'A short reply' : 'Where did you find it?'}
+          maxLength={2000}
+          rows={talking ? 3 : 2}
+          starters={talking ? undefined : NOTE_STARTERS}
+          onSend={handleSend}
+        />
+        {error && (
+          <p role="alert" className="rounded-card bg-signal-50 px-4 py-3 text-sm text-signal-700">
+            {error}
+          </p>
+        )}
+      </div>
+    );
+
+  // Once the owner has replied, the reply and the box to answer it come first. Until then the
+  // way back to the conversation does. The keys keep a half-written note when the order changes.
+  const sections = !talking
+    ? [itemBlock, composerBlock]
+    : ownerReplied
+      ? [conversationBlock, composerBlock, saveBlock, itemBlock]
+      : [saveBlock, itemBlock, conversationBlock, composerBlock];
 
   function leaveTest() {
     const idx = (window.history.state as { idx?: number } | null)?.idx ?? 0;
@@ -276,19 +369,16 @@ export function FinderView() {
           </button>
         </div>
       )}
-      <div className="flex items-center gap-2">
-        <span
-          className={cn(
-            'inline-flex h-8 items-center gap-2 rounded-pill px-3 text-sm font-medium',
-            item.lost ? 'bg-signal-50 text-signal-700' : 'bg-ink-50 text-ink-700',
-          )}
-        >
-          <span className={cn('size-1.5 rounded-full', item.lost ? 'bg-signal-500' : 'bg-ink-300')} />
-          {item.lost ? 'The owner is looking for this' : 'QuR Tag'}
-        </span>
-      </div>
+      {item.lost && (
+        <div className="flex items-center gap-2">
+          <span className="inline-flex min-h-8 items-center gap-2 rounded-pill bg-signal-50 px-3 py-1 text-sm font-medium text-signal-700">
+            <span className="size-1.5 rounded-full bg-signal-500" />
+            The owner is looking for this
+          </span>
+        </div>
+      )}
 
-      <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-2">
         <h1 className="text-2xl font-semibold leading-tight tracking-[-0.02em] text-ink-900 text-pretty sm:text-3xl">
           {heading}
         </h1>
@@ -317,83 +407,7 @@ export function FinderView() {
         </div>
       )}
 
-      {talking && !closed && !returned && token && <SaveConversation tag={tagId} token={token} code={code} />}
-
-      {talking && !closed && !returned && token && (view.emailAvailable || thread?.email_on) && (
-        <ReplyEmail
-          tag={tagId}
-          token={token}
-          on={!!thread?.email_on}
-          onChange={(on) => setView((v) => (v && v.thread ? { ...v, thread: { ...v.thread, email_on: on } } : v))}
-        />
-      )}
-
-      <div className="flex items-center gap-4 rounded-modal border border-hairline bg-canvas p-4 shadow-card ax:flex-col ax:items-start">
-        {item.photo ? (
-          <img src={item.photo} alt={`Photo of the ${item.name}`} className="size-[80px] shrink-0 rounded-card bg-ink-100 object-cover" />
-        ) : (
-          <div className="grid size-[80px] shrink-0 place-items-center rounded-card bg-ink-100">
-            <Package size={28} strokeWidth={1.5} className="text-muted" aria-hidden />
-          </div>
-        )}
-        <div className="min-w-0 flex-1">
-          <p className="text-sm text-muted">The item</p>
-          <h2 className="break-words text-xl font-semibold leading-snug text-ink-900 text-balance">{item.name}</h2>
-        </div>
-      </div>
-
-      {item.reward_text && (
-        <aside className="flex items-start gap-3 rounded-modal border border-hairline bg-canvas p-4">
-          <div className="grid size-[40px] shrink-0 place-items-center rounded-pill bg-signal-50 ax:hidden">
-            <Gift size={20} strokeWidth={1.75} className="text-signal-700" aria-hidden />
-          </div>
-          <div className="min-w-0 flex-1">
-            <p className="text-sm font-semibold text-ink-900">A word from the owner</p>
-            <p className="mt-0.5 break-words text-base text-ink-900 text-pretty">{item.reward_text}</p>
-            <p className="mt-1 text-sm text-muted">
-              Any thank-you is between you and the owner. QuR Tag does not handle money.
-            </p>
-          </div>
-        </aside>
-      )}
-
-      {talking && (
-        <div className="flex flex-col gap-3 rounded-modal border border-hairline bg-canvas p-4">
-          <h2 className="text-sm font-semibold text-ink-700">Conversation</h2>
-          <ThreadView messages={messages} viewerKind="finder" />
-          {lastNoteSeen && (
-            <p className="flex items-center justify-end gap-1.5 text-sm text-muted">
-              <Eye size={14} strokeWidth={1.75} aria-hidden />
-              Seen by the owner
-            </p>
-          )}
-        </div>
-      )}
-
-      {!testMode && !talking && item.paused ? (
-        <div role="status" className="flex items-start gap-3 rounded-modal border border-hairline bg-paper p-4">
-          <PauseCircle size={20} strokeWidth={1.75} className="mt-0.5 shrink-0 text-ink-700" aria-hidden />
-          <p className="text-base text-ink-900 text-pretty">
-            The owner is not taking new notes on this tag right now. If you have the item, please hand it in where you
-            found it, such as a front desk, staff or lost property.
-          </p>
-        </div>
-      ) : testMode || closed ? null : (
-        <div className="flex flex-col gap-2">
-          <MessageComposer
-            label={talking ? 'Write another note' : 'Send a note to the owner'}
-            placeholder={talking ? 'A short reply' : 'Where did you find it?'}
-            maxLength={2000}
-            starters={talking ? undefined : NOTE_STARTERS}
-            onSend={handleSend}
-          />
-          {error && (
-            <p role="alert" className="rounded-card bg-signal-50 px-4 py-3 text-sm text-signal-700">
-              {error}
-            </p>
-          )}
-        </div>
-      )}
+      {sections}
 
       <div className="flex items-start gap-3 px-1">
         <Lock size={16} strokeWidth={1.75} className="mt-0.5 shrink-0 text-muted" aria-hidden />

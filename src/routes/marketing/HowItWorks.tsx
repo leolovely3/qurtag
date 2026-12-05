@@ -5,7 +5,7 @@ const owner = [
   { title: 'Make an account', body: 'Sign up with your email and a password. It is free for up to three items.' },
   { title: 'Add an item', body: 'Give it a name, such as "Blue water bottle". You can add a photo and a short note, for example "Small thank-you if you return it". The note is only words you write. No money moves through QuR Tag.' },
   { title: 'Print the tag', body: 'Print the QR tag on plain paper or sticker paper. Stick it on, tie it on or tuck it inside. Print it again whenever you need to.' },
-  { title: 'Get the note and reply', body: 'When a finder writes to you, the note waits in your QuR Tag inbox. Open it, read it and reply. The QuR Tag iPhone app, coming soon to the App Store, alerts you the moment a note arrives and lets you reply from the alert.' },
+  { title: 'Get the note and reply', body: 'When a finder writes to you, the note waits in your QuR Tag inbox. Open it, read it and reply. The QuR Tag iPhone app, on the App Store, alerts you the moment a note arrives and lets you reply from the alert.' },
   { title: 'Mark it lost if it goes missing', body: 'Switch the item to "lost" and its tag page says the item is missing, so a finder knows you are looking.' },
 ];
 
@@ -13,7 +13,7 @@ const finder = [
   { title: 'Scan the QR', body: 'Point your phone camera at the QR code. Tap the link that appears.' },
   { title: 'See the item', body: 'A web page shows the item name, a photo if the owner added one, and the owner\'s short note.' },
   { title: 'Write a note', body: 'Say where the item is and how to get it back to them. No app and no account.' },
-  { title: 'Read the reply', body: 'Come back to the same page on the same phone to read the owner\'s reply. The page keeps your conversation in that browser.' },
+  { title: 'Read the reply', body: 'Scan the tag again on the same phone to read the owner\'s reply. On another phone or computer, use the conversation code or private link you were given.' },
 ];
 
 export function HowItWorks() {

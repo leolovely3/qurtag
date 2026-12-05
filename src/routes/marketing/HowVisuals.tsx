@@ -41,9 +41,9 @@ const steps = [
 
 export function HowVisuals({ className }: { className?: string }) {
   return (
-    <ol className={cn('grid gap-8 md:grid-cols-3 md:gap-6', className)}>
+    <ol className={cn('grid grid-cols-1 gap-8 md:grid-cols-3 md:gap-6', className)}>
       {steps.map((s, i) => (
-        <li key={s.title} className="flex flex-col gap-5">
+        <li key={s.title} className="flex min-w-0 flex-col gap-5">
           <div className="flex items-center justify-center md:min-h-[26rem]">
             {s.kind === 'tags' ? (
               <ThemedImage
@@ -54,7 +54,7 @@ export function HowVisuals({ className }: { className?: string }) {
                 className="h-auto w-full rounded-modal ring-1 ring-hairline-strong"
               />
             ) : (
-              <div className="w-[14rem] rounded-[2.25rem] bg-[#050608] p-2 shadow-device ring-1 ring-hairline-strong">
+              <div className="w-[14rem] max-w-full rounded-[2.25rem] bg-[#050608] p-2 shadow-device ring-1 ring-hairline-strong">
                 <ThemedImage
                   base={s.file}
                   width={s.width}

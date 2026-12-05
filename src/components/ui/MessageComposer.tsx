@@ -15,6 +15,8 @@ interface MessageComposerProps {
   label?: string;
   /** One-tap openings shown under the box; a tap puts the words in the box to finish. */
   starters?: readonly string[];
+  /** Height of the box in lines. */
+  rows?: number;
 }
 
 const DEFAULT_MAX = 1200;
@@ -34,7 +36,7 @@ function keyboardHint(): string | null {
 
 export const MessageComposer = forwardRef<HTMLTextAreaElement, MessageComposerProps>(
   function MessageComposer(
-    { placeholder, onSend, disabled, maxLength = DEFAULT_MAX, tone = 'light', label, starters },
+    { placeholder, onSend, disabled, maxLength = DEFAULT_MAX, tone = 'light', label, starters, rows = 3 },
     ref,
   ) {
     const [body, setBody] = useState('');
@@ -95,7 +97,7 @@ export const MessageComposer = forwardRef<HTMLTextAreaElement, MessageComposerPr
             onChange={(e) => setBody(e.target.value.slice(0, maxLength))}
             onKeyDown={onKey}
             placeholder={placeholder ?? "I have your bag. Where should I leave it?"}
-            rows={3}
+            rows={rows}
             disabled={disabled}
             className={cn(
               'w-full resize-none border-0 bg-transparent text-base outline-none placeholder:text-muted focus-visible:ring-0 focus-visible:ring-offset-0',

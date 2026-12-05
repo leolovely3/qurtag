@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Link, Navigate, useSearchParams } from 'react-router-dom';
 import { AppPage } from '@/components/layout/AppPage';
+import { buttonClasses } from '@/components/ui/Button';
 import { PlanCard } from '@/components/membership/PlanCard';
 import { Input } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
@@ -30,10 +31,8 @@ import { FAMILY_SEATS, PLAN_INFO, priceLabel, productFor, type Interval, type Pa
 const when = (iso: string | null | undefined) =>
   iso ? new Date(iso).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' }) : '';
 
-const button =
-  'inline-flex h-11 items-center justify-center rounded-pill px-5 text-caption font-medium transition-colors duration-qurtag disabled:opacity-50 disabled:cursor-not-allowed';
-const primary = `${button} bg-ink-900 text-canvas hover:bg-ink-700`;
-const secondary = `${button} border border-hairline-strong text-ink-900 hover:border-ink-900`;
+const primary = buttonClasses({ variant: 'primary' });
+const secondary = buttonClasses({ variant: 'secondary' });
 
 /**
  * /app/membership: the person's plan, how to change it, and the Family household.
@@ -296,7 +295,7 @@ function MembershipScreen() {
         />
       )}
 
-      <section aria-label="Plans" className="grid md:grid-cols-3 gap-qurtag-3 items-stretch">
+      <section aria-label="Plans" className="grid lg:grid-cols-3 gap-qurtag-3 items-stretch">
         <PlanCard plan="free" current={membership?.plan === 'free'} />
         {(['plus', 'family'] as const).map((plan) => {
           const shown = prices ? new Map([...prices].map(([id, p]) => [id, p.priceString])) : undefined;

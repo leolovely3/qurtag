@@ -62,13 +62,13 @@ export function MarketingHome() {
     <>
       <section className="relative overflow-hidden">
         <Container size="xl">
-          <div className="grid gap-12 pb-16 pt-8 md:pb-24 md:pt-16 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)] lg:items-center lg:gap-16">
-            <div className="flex flex-col items-start gap-6">
-              <span className="inline-flex h-8 items-center gap-2 rounded-pill border border-hairline bg-paper px-3 text-sm font-medium text-ink-700">
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-12 pb-16 pt-8 md:pb-24 md:pt-16 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)] lg:items-center lg:gap-16">
+            <div className="flex min-w-0 flex-col items-start gap-6">
+              <span className="inline-flex min-h-8 max-w-full items-center gap-2 rounded-pill border border-hairline bg-paper px-3 py-1 text-sm font-medium text-ink-700">
                 <span className="size-1.5 rounded-full bg-signal-500" aria-hidden />
                 Free QR tags for everyday things
               </span>
-              <h1 className="text-[2.5rem] font-semibold leading-[1.05] tracking-[-0.03em] text-ink-900 text-balance sm:text-5xl lg:text-[3.5rem]">
+              <h1 className="break-words text-[2.5rem] ax:text-[min(2.5rem,12vw)] font-semibold leading-[1.05] tracking-[-0.03em] text-ink-900 text-balance sm:text-5xl lg:text-[3.5rem]">
                 {hero.headline}
               </h1>
               <Lede>{hero.lede}</Lede>
@@ -89,7 +89,7 @@ export function MarketingHome() {
             </div>
             <div className="flex justify-center">
               {/* A real screen from the app, light or dark to match the visitor. */}
-              <div className="w-[17.5rem] rounded-[2.75rem] bg-[#050608] p-2.5 shadow-device ring-1 ring-hairline-strong sm:w-[19rem]">
+              <div className="w-[17.5rem] max-w-full rounded-[2.75rem] bg-[#050608] p-2.5 shadow-device ring-1 ring-hairline-strong sm:w-[19rem]">
                 <ThemedImage
                   base="inbox"
                   width={780}

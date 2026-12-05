@@ -16,8 +16,9 @@ export function SecurityPage() {
         </Section>
         <Section title="How a conversation is kept private">
           <P>
-            Each finder conversation is opened by a private link that is held in the finder's
-            browser. Only that browser can read and add to that conversation on the tag page.
+            The finder's browser remembers their conversation. They also get a private link and a
+            conversation code to open it on another phone or computer. Anyone who has the link or
+            the code can read and write in that conversation, so a finder should keep them private.
           </P>
         </Section>
         <Section title="Your password and your data">

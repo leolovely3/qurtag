@@ -142,8 +142,10 @@ function MarketingSite() {
               >
                 Sign in
               </Link>
+              {/* The breakpoint is in rem, so it also catches large browser text, not only narrow phones. */}
               <Link to="/start" className={buttonClasses({ variant: 'primary', className: 'px-4' })}>
-                Make a free tag
+                <span className="min-[22.5rem]:hidden">Start</span>
+                <span className="hidden min-[22.5rem]:inline">Make a free tag</span>
               </Link>
               <button
                 type="button"

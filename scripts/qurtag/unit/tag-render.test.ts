@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import jsQR from 'jsqr';
 import { Resvg } from '@resvg/resvg-js';
-import { LOOKS, MIN_QR_IN, PAPERS, STYLES, gridFor, styleById } from '../../../src/lib/tagLayout.ts';
+import { LOOKS, MIN_QR_IN, PAPERS, STYLES, gridFor } from '../../../src/lib/tagLayout.ts';
 import { pageToPdf, toBase64 } from '../../../src/lib/tagPdf.ts';
 import { pageToSvg } from '../../../src/lib/tagSvg.ts';
 import { buildPiece, buildPreview, buildPrintReady, buildSheet } from '../../../src/lib/tagStyles.ts';
