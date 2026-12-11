@@ -1,13 +1,16 @@
 /**
  * Unit tests of iPhone push notifications: the token that signs requests to Apple, the alert
  * text (including the hidden-text variant and which kinds are time-sensitive), the request
- * itself against a stand-in Apple server, and the app's push routes with a stand-in database.
- * The whole loop against a real Postgres is scripts/qurtag/push.test.mjs (npm run test:e2e).
+ * itself against an in-process stand-in for Apple, and the app's push routes with a stand-in
+ * database. Every test here runs without a network port: the sender is handed the function that
+ * opens its HTTP/2 connection, and the stand-in answers from plain objects in this process, so
+ * the tests pass in a sandbox that refuses ports. The whole loop against a real Postgres and a
+ * stand-in Apple server on a port is scripts/qurtag/push.test.mjs (npm run test:e2e).
  */
 import assert from 'node:assert/strict';
 import { generateKeyPairSync, verify } from 'node:crypto';
+import { EventEmitter } from 'node:events';
 import http2 from 'node:http2';
-import type { AddressInfo } from 'node:net';
 import { test } from 'node:test';
 import {
   CATEGORY_FOUND,
@@ -20,6 +23,7 @@ import {
   devicesFor,
   isTimeSensitive,
   normalizePem,
+  type Http2Connect,
 } from '../../../server/push/apns.ts';
 import { createPushRoutes } from '../../../server/routes/push.ts';
 import type { Query } from '../../../server/routes/finder.ts';
@@ -156,40 +160,117 @@ test('a deployment sends only to phones registered for its own Apple server', ()
 
 // ------------------------------------------------------------------ the request to Apple
 
+/** A request the stand-in Apple received. */
 interface Seen {
   path: string;
-  headers: http2.IncomingHttpHeaders;
+  headers: http2.OutgoingHttpHeaders;
   body: string;
 }
 
-async function standInApple(answer: (deviceToken: string) => { status: number; reason?: string }) {
+/** What the stand-in Apple answers a request with. */
+interface AppleAnswer {
+  status: number;
+  reason?: string;
+}
+
+/**
+ * One request on a stand-in connection. It carries only what the sender uses: the headers it was
+ * made with, `setTimeout`, `close` and `end`, and the events the sender listens for.
+ */
+class StandInStream extends EventEmitter {
+  constructor(
+    readonly headers: http2.OutgoingHttpHeaders,
+    private readonly onEnd: (stream: StandInStream, body: string) => void,
+  ) {
+    super();
+  }
+
+  setTimeout(_ms: number, _onTimeout: () => void): this {
+    return this;
+  }
+
+  close(_code?: number): this {
+    return this;
+  }
+
+  end(body: string): this {
+    this.onEnd(this, body);
+    return this;
+  }
+}
+
+/** A stand-in for the HTTP/2 connection to Apple. Nothing here opens a socket. */
+class StandInSession extends EventEmitter {
+  closed = false;
+  destroyed = false;
+
+  constructor(private readonly onEnd: (session: StandInSession, stream: StandInStream, body: string) => void) {
+    super();
+  }
+
+  unref(): this {
+    return this;
+  }
+
+  close(): void {
+    this.closed = true;
+    this.emit('close');
+  }
+
+  request(headers: http2.OutgoingHttpHeaders): http2.ClientHttp2Stream {
+    const stream = new StandInStream(headers, (s, body) => this.onEnd(this, s, body));
+    return stream as unknown as http2.ClientHttp2Stream;
+  }
+}
+
+/**
+ * Apple, in this process. `connect` goes to `apnsFromEnv` in place of `http2.connect`, so a send
+ * is answered from `answer` here: no network port, no local server, nothing a sandbox refuses.
+ */
+function standInApple(answer: (deviceToken: string) => AppleAnswer) {
   const seen: Seen[] = [];
-  const server = http2.createServer();
-  server.on('stream', (stream, headers) => {
-    let body = '';
-    stream.on('data', (c) => (body += c));
-    stream.on('end', () => {
-      const path = String(headers[':path']);
-      seen.push({ path, headers, body });
+  const origins: string[] = [];
+  const connect: Http2Connect = (origin) => {
+    origins.push(origin);
+    const session = new StandInSession((_session, stream, body) => {
+      const path = String(stream.headers[':path']);
+      seen.push({ path, headers: stream.headers, body });
       const a = answer(path.split('/').pop()!);
-      stream.respond({ ':status': a.status, 'content-type': 'application/json' });
-      stream.end(a.reason ? JSON.stringify({ reason: a.reason }) : '');
+      setImmediate(() => {
+        stream.emit('response', { ':status': a.status, 'content-type': 'application/json' });
+        if (a.reason) stream.emit('data', Buffer.from(JSON.stringify({ reason: a.reason }), 'utf8'));
+        stream.emit('end');
+      });
     });
-  });
-  await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
-  const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-  return { seen, url, close: () => new Promise<void>((r) => server.close(() => r())) };
+    return session as unknown as http2.ClientHttp2Session;
+  };
+  return { seen, origins, connect };
+}
+
+/** Apple out of reach: the connection and the request fail, as they do when nothing answers. */
+function unreachableApple(): Http2Connect {
+  return () => {
+    const session = new StandInSession((s, stream) => {
+      const refused = Object.assign(new Error('connect ECONNREFUSED'), { code: 'ECONNREFUSED' });
+      setImmediate(() => {
+        s.emit('error', refused);
+        stream.emit('error', refused);
+      });
+    });
+    return session as unknown as http2.ClientHttp2Session;
+  };
 }
 
 test('a send is a POST to /3/device/<token> with the topic, alert type, priority 10 and a verifiable bearer token', async () => {
-  const apple = await standInApple(() => ({ status: 200 }));
-  const apns = apnsFromEnv({ APNS_KEY_ID: 'ABC123DEFG', APNS_TEAM_ID: 'CQUVU6BHHA', APNS_KEY_P8: PEM, QURTAG_APNS_URL: apple.url })!;
+  const apple = standInApple(() => ({ status: 200 }));
+  const apns = apnsFromEnv({ APNS_KEY_ID: 'ABC123DEFG', APNS_TEAM_ID: 'CQUVU6BHHA', APNS_KEY_P8: PEM }, () => Date.now(), apple.connect)!;
   try {
     const payload = buildPayload({ kind: 'found', itemName: 'Bag', note: 'hi', threadId: THREAD, hideText: false, unread: 1 });
     const token = 'c'.repeat(64);
     assert.equal(await apns.send(token, 'found', payload, '11111111-2222-3333-4444-555555555555'), 'sent');
     const r = apple.seen[0];
     assert.equal(r.path, `/3/device/${token}`);
+    assert.equal(r.headers[':method'], 'POST');
     assert.equal(r.headers['apns-topic'], 'app.impactconsultingai.qurtag');
     assert.equal(r.headers['apns-push-type'], 'alert');
     assert.equal(r.headers['apns-priority'], '10');
@@ -203,19 +284,39 @@ test('a send is a POST to /3/device/<token> with the topic, alert type, priority
     assert.deepEqual(JSON.parse(r.body), payload);
   } finally {
     apns.close();
-    await apple.close();
+  }
+});
+
+test('the connection is opened at Apple\'s own address, or at QURTAG_APNS_URL when that is set, and is reused', async () => {
+  const keys = { APNS_KEY_ID: 'ABC123DEFG', APNS_TEAM_ID: 'CQUVU6BHHA', APNS_KEY_P8: PEM };
+  const payload = buildPayload({ kind: 'scan', itemName: 'Bag', hideText: false, unread: 0 });
+  for (const [env, origin] of [
+    [keys, 'https://api.push.apple.com'],
+    [{ ...keys, APNS_ENV: 'sandbox' }, 'https://api.sandbox.push.apple.com'],
+    [{ ...keys, QURTAG_APNS_URL: 'http://apple.test' }, 'http://apple.test'],
+  ] as const) {
+    const apple = standInApple(() => ({ status: 200 }));
+    const apns = apnsFromEnv(env, () => Date.now(), apple.connect)!;
+    try {
+      assert.equal(await apns.send('a'.repeat(64), 'scan', payload), 'sent');
+      assert.equal(await apns.send('b'.repeat(64), 'scan', payload), 'sent');
+    } finally {
+      apns.close();
+    }
+    assert.deepEqual(apple.origins, [origin], 'one connection, opened at the right address, then reused');
+    assert.equal(apple.seen.length, 2);
   }
 });
 
 test('Apple saying the token is gone is reported as gone; other refusals as failed', async () => {
-  const apple = await standInApple((token) => {
+  const apple = standInApple((token) => {
     if (token.startsWith('d')) return { status: 410, reason: 'Unregistered' };
     if (token.startsWith('e')) return { status: 400, reason: 'BadDeviceToken' };
     if (token.startsWith('f')) return { status: 400, reason: 'PayloadEmpty' };
     if (token.startsWith('1')) return { status: 503, reason: 'ServiceUnavailable' };
     return { status: 200 };
   });
-  const apns = apnsFromEnv({ APNS_KEY_ID: 'ABC123DEFG', APNS_TEAM_ID: 'CQUVU6BHHA', APNS_KEY_P8: PEM, QURTAG_APNS_URL: apple.url, APNS_BUNDLE_ID: 'x.y.z' })!;
+  const apns = apnsFromEnv({ APNS_KEY_ID: 'ABC123DEFG', APNS_TEAM_ID: 'CQUVU6BHHA', APNS_KEY_P8: PEM, APNS_BUNDLE_ID: 'x.y.z' }, () => Date.now(), apple.connect)!;
   const original = console.error;
   console.error = () => {};
   try {
@@ -229,15 +330,17 @@ test('Apple saying the token is gone is reported as gone; other refusals as fail
   } finally {
     console.error = original;
     apns.close();
-    await apple.close();
   }
 });
 
 test('an unreachable Apple server is a failure, never a throw', async () => {
-  const apns = apnsFromEnv({ APNS_KEY_ID: 'ABC123DEFG', APNS_TEAM_ID: 'CQUVU6BHHA', APNS_KEY_P8: PEM, QURTAG_APNS_URL: 'http://127.0.0.1:9' })!;
+  const apns = apnsFromEnv({ APNS_KEY_ID: 'ABC123DEFG', APNS_TEAM_ID: 'CQUVU6BHHA', APNS_KEY_P8: PEM }, () => Date.now(), unreachableApple())!;
+  const original = console.error;
+  console.error = () => {};
   try {
     assert.equal(await apns.send('a'.repeat(64), 'scan', buildPayload({ kind: 'scan', itemName: 'x', hideText: false, unread: 0 })), 'failed');
   } finally {
+    console.error = original;
     apns.close();
   }
 });
