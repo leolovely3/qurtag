@@ -14,6 +14,9 @@
  *                    never sent to the production server, where Apple would call it invalid.
  * Without the first three, `apnsFromEnv` answers null and sending is a no-op (the outbox says
  * so once). `QURTAG_APNS_URL` replaces Apple's address and exists for the local tests only.
+ * `apnsFromEnv` also takes, as an optional last argument, the function that opens its HTTP/2
+ * connection; it defaults to `http2.connect`, so the running app reaches Apple as it always has.
+ * A unit test passes its own function instead and answers in process, without a network port.
  *
  * What a push carries. Only what the lock screen shows, the conversation's id (so a tap opens
  * it and "Reply" knows where to post) and the category (which says whether the notification
@@ -163,8 +166,18 @@ export function apnsConfigured(env: NodeJS.ProcessEnv = process.env): boolean {
   return !!(env.APNS_KEY_ID?.trim() && env.APNS_TEAM_ID?.trim() && env.APNS_KEY_P8?.trim());
 }
 
+/**
+ * Opens the HTTP/2 connection the sender writes to. Production uses `http2.connect`; a test
+ * passes its own and answers in process.
+ */
+export type Http2Connect = (origin: string) => http2.ClientHttp2Session;
+
 /** The sender, or null when the key is not set (then sending is a no-op, said once). */
-export function apnsFromEnv(env: NodeJS.ProcessEnv = process.env, now: () => number = () => Date.now()): Apns | null {
+export function apnsFromEnv(
+  env: NodeJS.ProcessEnv = process.env,
+  now: () => number = () => Date.now(),
+  connect: Http2Connect = http2.connect,
+): Apns | null {
   if (!apnsConfigured(env)) {
     logOnce(logged, 'qurtag push: APNS_KEY_ID, APNS_TEAM_ID and APNS_KEY_P8 are not all set; push notifications are not sent');
     return null;
@@ -192,7 +205,7 @@ export function apnsFromEnv(env: NodeJS.ProcessEnv = process.env, now: () => num
 
   function connection(): http2.ClientHttp2Session {
     if (session && !session.closed && !session.destroyed) return session;
-    const s = http2.connect(origin);
+    const s = connect(origin);
     s.on('error', (e) => {
       logOnce(logged, `qurtag push: connection to Apple failed (${(e as NodeJS.ErrnoException)?.code ?? 'error'})`);
       if (session === s) session = null;
