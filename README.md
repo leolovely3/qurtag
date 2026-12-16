@@ -427,7 +427,7 @@ sell tags.
 courier labels, trips, partner drop-off points, insurance packets, wallet passes, location
 sharing and web push (the browser kind; the iPhone app's alerts are described above). Their tables are not in
 schema `qurtag`. `VITE_QURTAG_LABS=1` shows them for local work only. The old Supabase
-migrations and Edge Functions for them are kept in `supabase/` for reference; they are not
+migrations for them are kept in `supabase/migrations` for reference; they are not
 deployed.
 
 ## Working on it
