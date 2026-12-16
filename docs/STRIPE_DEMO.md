@@ -1,4 +1,4 @@
-> Historical: this document describes an earlier plan for QuR Tag on a Supabase project of its own, with features that are switched off. The running product and its backend are described in README.md.
+> Historical: this document describes an earlier plan for QuR Tag on a Supabase project of its own, with features that are switched off. The running product and its backend are described in README.md. The Edge Functions its commands deploy are not in the repository: they did not check who was calling, so anyone could have released a reward or sent email as QuR Tag. Do not restore them from history; a feature that needs one is written again with a signed-in caller and an ownership check.
 
 # QurTag, Stripe test-mode demo script
 
