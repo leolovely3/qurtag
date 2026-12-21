@@ -32,6 +32,9 @@
  * the loop on production would need a company-owned account and tag, and its own clean-up:
  * that is a decision of its own, never a switch here.
  *
+ * Its exit follows the Company OS's contract: 0 once both parts are reported in $COS_PROOF_FILE,
+ * passed or failed; non-zero only when it could not finish (it threw before writing the report).
+ *
  * It never reaches any host but the live site; the Company OS runs the project's install first.
  */
 import { randomBytes } from 'node:crypto';
@@ -328,5 +331,10 @@ for (const [part, run] of [['local', local], ['production', production]] as cons
     say(part, 'failed', e instanceof Fail ? e.message : `the check stopped: ${(e as Error)?.message ?? String(e)}`, e instanceof Fail ? e.said : undefined);
   }
 }
-if (process.env.COS_PROOF_FILE) writeFileSync(process.env.COS_PROOF_FILE, JSON.stringify({ proofs: report }, null, 2));
+// The Company OS's contract: once every part is reported, passed or failed, the check exits 0, so a failed part pauses
+// only the claim it proves; a non-zero exit means it could not finish. Run by hand, with no report file, a failure exits 1.
+if (process.env.COS_PROOF_FILE) {
+  writeFileSync(process.env.COS_PROOF_FILE, JSON.stringify({ proofs: report }, null, 2));
+  process.exit(0);
+}
 process.exit(report.some((r) => r.outcome === 'failed') ? 1 : 0);
