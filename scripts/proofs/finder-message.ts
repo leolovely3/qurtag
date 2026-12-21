@@ -7,16 +7,20 @@
  *
  *   bash scripts/proofs/run.sh
  *
- * Three parts, each reported on its own:
+ * Two parts, each reported on its own, with a line for the owner (`said`) and the detail
+ * (`evidence`):
  *
  * - local: the whole loop on a private copy of the database. The Company OS starts a
  *   throwaway Supabase Postgres for the run and hands its socket folder (COS_DB_HOST)
  *   and password (COS_DB_PASSWORD); this applies db/ in the rollout's own order (read
  *   from scripts/qurtag/run-local.sh, so a new rollout step is never missed), runs the
- *   four server functions in this process, and goes through it as people do: an owner
- *   signs up and makes a tag, a finder with no account opens it and sends a note, the
- *   owner's inbox has it, the owner replies, the finder reads the reply. Every answer
- *   either side gets is searched for the other's details.
+ *   three server functions the loop uses and the outbox in this process, with email
+ *   captured to a file in the run's own folder (nothing is sent), and goes through it as
+ *   people do: an owner signs up and makes a tag, a finder with no account opens it,
+ *   sends a note and leaves an email for replies, the owner's inbox has the note, the
+ *   owner replies, the finder reads the reply on the page and is emailed it. Every
+ *   answer either side gets, and every email, is searched for the other's details.
+ *   QuR Tag stores no phone number or postal address (db/), so neither can be shown.
  *
  * - production: read-only. The tag page on the live site serves the app, the app it
  *   serves calls the finder routes, and those routes answer on the live site as the code
@@ -24,9 +28,9 @@
  *   recorded) and an empty note is refused before the database is touched. Nothing is
  *   created on the live site and no real person's data is read.
  *
- * - production-e2e: the loop on the live site, only with a tag and an owner account the
- *   company owns (QURTAG_PROOF_TAG, QURTAG_PROOF_OWNER_EMAIL, QURTAG_PROOF_OWNER_PASSWORD).
- *   Without them it is reported as skipped, never faked.
+ * Nothing in this check sends, creates or signs in to anything on the live site. A run of
+ * the loop on production would need a company-owned account and tag, and its own clean-up:
+ * that is a decision of its own, never a switch here.
  *
  * It never reaches any host but the live site; the Company OS runs the project's install first.
  */
@@ -39,16 +43,20 @@ import pg from 'pg';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const CAPABILITY = 'finder-message';
 type Outcome = 'passed' | 'failed' | 'skipped';
-const report: { capability: string; part: string; outcome: Outcome; evidence: string }[] = [];
-const say = (part: string, outcome: Outcome, evidence: string) => {
-  report.push({ capability: CAPABILITY, part, outcome, evidence: evidence.slice(0, 900) });
+const report: { capability: string; part: string; outcome: Outcome; evidence: string; said?: string }[] = [];
+const say = (part: string, outcome: Outcome, evidence: string, said?: string) => {
+  report.push({ capability: CAPABILITY, part, outcome, evidence: evidence.slice(0, 900), ...(said ? { said: said.slice(0, 300) } : {}) });
   console.log(`${outcome === 'passed' ? 'ok  ' : outcome === 'skipped' ? 'skip' : 'FAIL'} ${part}: ${evidence}`);
 };
 
-/** A check that stops its part at the first failure, with what failed. */
-class Fail extends Error {}
-function must(ok: unknown, what: string): asserts ok {
-  if (!ok) throw new Fail(what);
+/** A check that stops its part at the first failure: what failed in detail, and in a line an owner reads. */
+class Fail extends Error {
+  constructor(what: string, readonly said?: string) {
+    super(what);
+  }
+}
+function must(ok: unknown, what: string, said?: string): asserts ok {
+  if (!ok) throw new Fail(what, said);
 }
 
 const TAG_CHARS = '23456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
@@ -163,11 +171,16 @@ async function local(): Promise<void> {
     QURTAG_DATABASE_URL_SERVER: url('qurtag_server', SERVER_PW),
     QURTAG_AUTH_SECRET: randomBytes(32).toString('hex'),
   });
-  for (const k of ['CRON_SECRET', 'RESEND_API_KEY', 'QURTAG_RESEND_API_KEY']) delete process.env[k];
+  // Email is captured to a file in the run's own folder, never sent: so the emails each side gets can be read.
+  for (const k of ['RESEND_API_KEY', 'QURTAG_RESEND_API_KEY']) delete process.env[k];
+  const MAIL = path.join(process.env.TMPDIR ?? path.dirname(process.env.COS_PROOF_FILE ?? root), `proof-mail-${randomBytes(4).toString('hex')}.jsonl`);
+  const CRON = randomBytes(16).toString('hex');
+  Object.assign(process.env, { QURTAG_MAIL_MODE: 'capture', QURTAG_MAIL_CAPTURE_FILE: MAIL, QURTAG_FINDER_SECRET: randomBytes(32).toString('hex'), CRON_SECRET: CRON });
   const mounts: [string, Record<string, unknown>][] = [
     ['/api/auth', await import(path.join(root, 'api/auth/index.ts'))],
     ['/api/data', await import(path.join(root, 'api/data/index.ts'))],
     ['/api/fn', await import(path.join(root, 'api/fn/index.ts'))],
+    ['/api/jobs', await import(path.join(root, 'api/jobs/index.ts'))],
   ];
   const inProcess = async (u: string, init: RequestInit): Promise<Response> => {
     const at = new URL(u);
@@ -176,13 +189,35 @@ async function local(): Promise<void> {
     if (!h) return new Response(null, { status: m ? 405 : 404 });
     return h(new Request(u, init));
   };
+  // The server's own calls to itself (the outbox nudge after a note) are answered in this process too, never on a network.
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
+    const u = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+    return u.startsWith(ORIGIN) ? inProcess(u, init ?? {}) : realFetch(input, init);
+  }) as typeof fetch;
   const person = (ip: string) => new Person(inProcess, ORIGIN, ORIGIN, ip);
 
   const OWNER_EMAIL = `owner-${randomBytes(4).toString('hex')}@example.com`;
   const OWNER_NAME = 'Olive Proofowner';
   const owner = person('10.9.0.1');
-  const up = await owner.req('/api/auth/sign-up/email', { method: 'POST', body: { email: OWNER_EMAIL, password: `pw ${secret()}`, name: OWNER_NAME, callbackURL: '/app' } });
+  const PASSWORD = `pw ${secret()}`;
+  const up = await owner.req('/api/auth/sign-up/email', { method: 'POST', body: { email: OWNER_EMAIL, password: PASSWORD, name: OWNER_NAME, callbackURL: '/app' } });
   must(up.status === 200, `the owner could not sign up (${up.status})`);
+  // With email on, an owner confirms their address first, from the link in the email they were sent.
+  const captured = () => {
+    try {
+      return readFileSync(MAIL, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l) as { kind: string; to: string; text: string; [k: string]: unknown });
+    } catch {
+      return [];
+    }
+  };
+  const confirm = captured().find((m) => m.kind === 'verify-email' && m.to === OWNER_EMAIL);
+  const link = confirm && /https?:\/\/\S*verify-email\S*/.exec(confirm.text)?.[0];
+  must(link, 'the owner was sent no email to confirm their address', 'a new owner could not confirm their email');
+  const at = new URL(link);
+  const confirmed = await owner.req(`${at.pathname}${at.search}`);
+  must(confirmed.status < 400, `the owner's confirm link answered ${confirmed.status}`, 'a new owner could not confirm their email');
+  if (!owner.cookie) await owner.req('/api/auth/sign-in/email', { method: 'POST', body: { email: OWNER_EMAIL, password: PASSWORD } });
   const pass = await owner.req('/api/auth/token');
   owner.pass = pass.json?.token ?? null;
   must(owner.pass, `the owner got no data pass (${pass.status})`);
@@ -202,6 +237,11 @@ async function local(): Promise<void> {
   const token = sent.json?.token as string | undefined;
   must(sent.status === 200 && token, `the finder's note was not taken (${sent.status} ${sent.json?.message ?? ''})`);
   must(!finder.cookie && !finder.pass, 'the finder was given an account or a sign-in to send a note');
+  // The one email a finder ever gives: where replies go. It must reach no one but the finder.
+  const FINDER_EMAIL = `finder-${randomBytes(4).toString('hex')}@example.com`;
+  const FINDER_IP = finder.ip;
+  const left = await finder.req('/api/fn/finder-email', { method: 'POST', body: { tag, token, email: FINDER_EMAIL } });
+  must(left.status === 200, `the finder could not leave an email for replies (${left.status} ${left.json?.message ?? ''})`);
 
   // The owner's inbox.
   const threads = await owner.data('/threads?select=*');
@@ -211,6 +251,7 @@ async function local(): Promise<void> {
   const msgs = await owner.data(`/messages?select=*&thread_id=eq.${thread.id}`);
   must(msgs.status === 200 && msgs.json?.some?.((m: any) => m.body === NOTE && m.sender_kind === 'finder'), `the finder's note did not reach the owner (${msgs.status})`);
   must(!/@|\+?\d[\d\s().-]{8,}/.test(JSON.stringify(thread).replace(/"\d{4}-\d{2}-\d{2}T[^"]*"/g, '""').replace(/"[0-9a-f-]{36}"/g, '""')), "the owner's inbox shows a finder's email or phone number");
+  for (const [what, a] of [['conversations', threads], ['messages', msgs]] as const) must(!a.text.includes(FINDER_EMAIL) && !a.text.includes(FINDER_IP), `the owner's ${what} show the finder's email or network address`, "the owner could see the finder's email");
 
   // The owner replies; the finder reads it on the tag's page, and sees nothing of the owner.
   const REPLY = 'Thank you! I will pick it up tonight.';
@@ -223,7 +264,20 @@ async function local(): Promise<void> {
   const stranger = await person('10.9.0.3').view(tag, randomBytes(32).toString('base64url'));
   must(stranger.status === 200 && stranger.json?.thread === null, "a guessed conversation key shows someone else's conversation");
 
-  say('local', 'passed', `a database built from this version's ${steps.length} rollout steps; an owner signed up and made tag ${tag.slice(0, 4)}…; a finder with no account opened its page, saw only the item card, and sent a note; the note reached the owner's inbox; the owner's reply reached the finder; neither side's answers held the other's email or name, and a guessed conversation key showed nothing`);
+  // The emails: the outbox sends what the database queued (the owner's "new note", the finder's copy of the reply).
+  const run = await inProcess(`${ORIGIN}/api/jobs/outbox`, { method: 'POST', headers: { authorization: `Bearer ${CRON}`, 'content-type': 'application/json' }, body: '{}' });
+  must(run.status === 200, `the outbox did not run (${run.status})`);
+  await new Promise((r) => setTimeout(r, 300));
+  const mails = captured();
+  const toFinder = mails.filter((m) => m.to === FINDER_EMAIL);
+  const toOwner = mails.filter((m) => m.to === OWNER_EMAIL);
+  must(toFinder.length >= 1, `the owner's reply was not emailed to the finder (${mails.length} emails captured)`, "the owner's reply did not reach the finder by email");
+  must(toFinder.every((m) => !JSON.stringify(m).includes(OWNER_EMAIL) && !JSON.stringify(m).includes('Proofowner')), "the email to the finder shows the owner's email or name", "the finder's email showed the owner's details");
+  must(toOwner.every((m) => !JSON.stringify(m).includes(FINDER_EMAIL) && !JSON.stringify(m).includes(FINDER_IP)), "an email to the owner shows the finder's email or network address", "the owner's email showed the finder's details");
+  must(mails.every((m) => m.to === FINDER_EMAIL || m.to === OWNER_EMAIL), 'an email went to someone other than the owner and the finder');
+
+  say('local', 'passed', `a database built from this version's ${steps.length} rollout steps; an owner signed up and made tag ${tag.slice(0, 4)}…; a finder with no account opened its page, saw only the item card, sent a note and left an email for replies; the note reached the owner's inbox; the owner's reply reached the finder on the page and by email; ${mails.length} emails were captured, not sent, and none to either side held the other's email, name or network address; neither side's answers held the other's details, and a guessed conversation key showed nothing; QuR Tag stores no phone number or postal address`,
+    "an owner signed up and made a tag; a finder with no account sent a note and left an email for replies; the owner got it and replied, and the reply reached the finder; neither saw the other's email, and QuR Tag never asks for a phone number or address");
 }
 
 // ---------------------------------------------------------------- production: read only
@@ -233,7 +287,7 @@ async function production(): Promise<void> {
   const unknownTag = randomTag();
   const page = await fetch(`${site}/find/${unknownTag}`, { redirect: 'follow' });
   const html = await page.text();
-  must(page.status === 200, `the tag page on the live site answered ${page.status}`);
+  must(page.status === 200, `the tag page on the live site answered ${page.status}`, "a tag's page gave an error instead of loading");
   const live = new URL(page.url).origin;
   const scripts = [...html.matchAll(/<script[^>]+src="([^"]+\.js)"/g)].map((m) => new URL(m[1], live).toString());
   must(scripts.length, 'the tag page on the live site loads no app');
@@ -252,51 +306,26 @@ async function production(): Promise<void> {
     queue.unshift(...next.filter((x) => /finder/i.test(x)));
     queue.push(...next.filter((x) => !/finder/i.test(x)));
   }
-  must(found.view && found.send, `the live app's code does not call the finder routes (read ${seenJs.size} files)`);
+  must(found.view && found.send, `the live app's code does not call the finder routes (read ${seenJs.size} files)`, "the live tag page has no way to send a note");
   const post = (route: string, body: unknown) =>
     fetch(`${live}/api/fn/${route}`, { method: 'POST', headers: { origin: live, 'content-type': 'application/json' }, body: JSON.stringify(body) });
   const v = await post('finder-view', { tag: unknownTag, scan: false });
   const vj = (await v.json().catch(() => null)) as { message?: string } | null;
-  must(v.status === 404 && vj?.message === "This tag isn't registered.", `the live finder page route answered ${v.status} for a tag that does not exist`);
+  must(v.status === 404 && vj?.message === "This tag isn't registered.", `the live finder page route answered ${v.status} for a tag that does not exist`, "a tag's page gave an error instead of loading");
   const s = await post('finder-send', { tag: unknownTag, body: '   ' });
   const sj = (await s.json().catch(() => null)) as { message?: string } | null;
-  must(s.status === 400 && sj?.message === 'Write a short note first.', `the live note route answered ${s.status} for an empty note`);
-  say('production', 'passed', `${new URL(live).host}'s tag page serves the app, whose code calls both finder routes (${seenJs.size} files read); the page route answers "This tag isn't registered." for a made-up tag, and the note route refuses an empty note. Nothing was created and no one's data was read`);
-}
-
-// ---------------------------------------------------------------- production-e2e: only with the company's own tag
-
-async function productionEndToEnd(): Promise<void> {
-  const tag = process.env.QURTAG_PROOF_TAG;
-  const email = process.env.QURTAG_PROOF_OWNER_EMAIL;
-  const password = process.env.QURTAG_PROOF_OWNER_PASSWORD;
-  if (!tag || !email || !password) return say('production-e2e', 'skipped', 'no company-owned tag and owner account are set for it (QURTAG_PROOF_TAG, QURTAG_PROOF_OWNER_EMAIL, QURTAG_PROOF_OWNER_PASSWORD)');
-  const site = (process.env.COS_SITE ?? 'https://www.qurtag.com').replace(/\/$/, '');
-  const live = new URL((await fetch(site, { redirect: 'follow' })).url).origin;
-  const person = () => new Person((u, i) => fetch(u, i), live, live, '');
-  const finder = person();
-  const NOTE = `Company check ${new Date().toISOString().slice(0, 16)} ${randomBytes(3).toString('hex')}: this note proves the finder loop.`;
-  const sent = await finder.note(tag, null, NOTE);
-  must(sent.status === 200 && sent.json?.token, `the live site did not take a finder's note on the company's tag (${sent.status})`);
-  const owner = person();
-  const signIn = await owner.req('/api/auth/sign-in/email', { method: 'POST', body: { email, password } });
-  must(signIn.status === 200, `the company's owner account could not sign in on the live site (${signIn.status})`);
-  owner.pass = (await owner.req('/api/auth/token')).json?.token ?? null;
-  must(owner.pass, 'the live site gave the owner account no data pass');
-  const msgs = await owner.data(`/messages?select=body,sender_kind&body=eq.${encodeURIComponent(NOTE)}`);
-  must(msgs.status === 200 && msgs.json?.length === 1, `the note did not reach the company's owner inbox on the live site (${msgs.status})`);
-  const back = await finder.view(tag, sent.json.token);
-  must(!back.text.includes(email), "the live tag page shows the owner's email");
-  say('production-e2e', 'passed', `on ${new URL(live).host}, a note sent from the company's own tag page with no account reached the company's owner inbox, and the tag page showed none of the owner's details`);
+  must(s.status === 400 && sj?.message === 'Write a short note first.', `the live note route answered ${s.status} for an empty note`, 'sending a note on the live site gave an error');
+  say('production', 'passed', `${new URL(live).host}'s tag page serves the app, whose code calls both finder routes (${seenJs.size} files read); the page route answers "This tag isn't registered." for a made-up tag, and the note route refuses an empty note. Nothing was created and no one's data was read`,
+    'the tag page loads, and a made-up tag and an empty note are turned away. Nothing was sent or changed');
 }
 
 // ---------------------------------------------------------------- run
 
-for (const [part, run] of [['local', local], ['production', production], ['production-e2e', productionEndToEnd]] as const) {
+for (const [part, run] of [['local', local], ['production', production]] as const) {
   try {
     await run();
   } catch (e) {
-    say(part, 'failed', e instanceof Fail ? e.message : `the check stopped: ${(e as Error)?.message ?? String(e)}`);
+    say(part, 'failed', e instanceof Fail ? e.message : `the check stopped: ${(e as Error)?.message ?? String(e)}`, e instanceof Fail ? e.said : undefined);
   }
 }
 if (process.env.COS_PROOF_FILE) writeFileSync(process.env.COS_PROOF_FILE, JSON.stringify({ proofs: report }, null, 2));
