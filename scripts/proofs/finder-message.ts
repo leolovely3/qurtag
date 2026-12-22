@@ -18,9 +18,10 @@
  *   three server functions the loop uses and the outbox in this process, with email
  *   captured to a file in the run's own folder (nothing is sent), and goes through it as
  *   people do: an owner signs up and makes a tag, a finder with no account opens it,
- *   sends a note and leaves an email for replies, the owner is emailed that a note came and
- *   has it in the inbox, the owner replies, the finder reads the reply on the page and is
- *   emailed it. What the finder's steps answer, the owner's inbox, messages and scan list,
+ *   sends a note and leaves an email for replies, the note is in the owner's inbox, the
+ *   owner replies, and the finder's conversation holds the reply. The emails about the note
+ *   and the reply are written and read here; none is ever sent. What the finder's steps
+ *   answer, the owner's inbox, messages and scan list,
  *   and every email carry only the fields listed in FIELDS, so a field added later fails the
  *   part until a person has looked at it. Those and the answer to the owner's reply are
  *   searched for the other side's email and network address, and what goes to the finder for
@@ -60,7 +61,7 @@ const CAPABILITY = 'finder-message';
 type Outcome = 'passed' | 'failed' | 'skipped';
 const report: { capability: string; part: string; outcome: Outcome; evidence: string; said?: string }[] = [];
 const say = (part: string, outcome: Outcome, evidence: string, said?: string) => {
-  report.push({ capability: CAPABILITY, part, outcome, evidence: evidence.slice(0, 900), ...(said ? { said: said.slice(0, 300) } : {}) });
+  report.push({ capability: CAPABILITY, part, outcome, evidence: evidence.slice(0, 900), ...(said ? { said: said.slice(0, 600) } : {}) });
   console.log(`${outcome === 'passed' ? 'ok  ' : outcome === 'skipped' ? 'skip' : 'FAIL'} ${part}: ${evidence}`);
 };
 
@@ -255,7 +256,7 @@ async function local(): Promise<void> {
   };
   const confirm = captured().find((m) => m.kind === 'verify-email' && m.to === OWNER_EMAIL);
   const link = confirm && /https?:\/\/\S*verify-email\S*/.exec(confirm.text)?.[0];
-  must(link, 'the owner was sent no email to confirm their address', 'a new owner could not confirm their email');
+  must(link, 'no email to confirm their address was written for the owner', 'no email to confirm their address was written for a new owner');
   const at = new URL(link);
   const confirmed = await owner.req(`${at.pathname}${at.search}`);
   must(confirmed.status < 400, `the owner's confirm link answered ${confirmed.status}`, 'a new owner could not confirm their email');
@@ -331,20 +332,20 @@ async function local(): Promise<void> {
   const mails = captured();
   const toFinder = mails.filter((m) => m.to === FINDER_EMAIL);
   const toOwner = mails.filter((m) => m.to === OWNER_EMAIL);
-  must(toFinder.length >= 1, `the owner's reply was not emailed to the finder (${mails.length} emails captured)`, "the owner's reply did not reach the finder by email");
-  must(toOwner.some((m) => m.kind === 'finder-message'), `the owner was not emailed that a note came (${toOwner.map((m) => m.kind).join(', ') || 'no emails'})`, 'the owner was not told by email that a note came');
-  must(toFinder.some((m) => m.kind === 'finder-reply' && m.text.includes(REPLY)), "the email to the finder does not hold the owner's reply as typed", "the owner's reply did not reach the finder by email");
+  must(toFinder.length >= 1, `no email was written for the finder about the owner's reply (${mails.length} emails written)`, "no email about the owner's reply was written for the finder");
+  must(toOwner.some((m) => m.kind === 'finder-message'), `no email that a note came was written for the owner (${toOwner.map((m) => m.kind).join(', ') || 'no emails'})`, 'no email that a note came was written for the owner');
+  must(toFinder.some((m) => m.kind === 'finder-reply' && m.text.includes(REPLY)), "the email to the finder does not hold the owner's reply as typed", "the email written for the finder did not hold the owner's reply");
   for (const m of mails) {
     const where = `${m.kind} email`;
-    must(where in FIELDS, `an email of a kind this check does not know was sent: ${m.kind}`, 'an email this check does not know was sent, so it has to be looked at');
+    must(where in FIELDS, `an email of a kind this check does not know was written: ${m.kind}`, 'an email this check does not know was written, so it has to be looked at');
     onlyFields(where as keyof typeof FIELDS, m);
   }
   must(!toFinder.some((m) => holds(JSON.stringify(m), OWNERS)), "the email to the finder holds the owner's email, name or network address", "the finder's email showed the owner's details");
   must(!toOwner.some((m) => holds(JSON.stringify(m), FINDERS)), "an email to the owner holds the finder's email or network address", "the owner's email showed the finder's details");
-  must(mails.every((m) => m.to === FINDER_EMAIL || m.to === OWNER_EMAIL), 'an email went to someone other than the owner and the finder');
+  must(mails.every((m) => m.to === FINDER_EMAIL || m.to === OWNER_EMAIL), 'an email was written to someone other than the owner and the finder');
 
-  say('local', 'passed', `a database built from this version's ${steps.length} rollout steps, and the app's own server functions; an owner signed up and made tag ${tag.slice(0, 4)}…; a finder with no account sent a note and left an email for replies; the owner got the note by email and in the inbox; the owner's reply reached the finder's conversation and email; each note was delivered as typed, a phone number included; what the finder's steps answered, the owner's inbox, messages and scan list, and the ${mails.length} emails (captured, not sent) held only the fields this check lists; none of these, nor the answer to the owner's reply, held the other's email or network address, and nothing sent to the finder held the owner's name; a guessed conversation key showed nothing. The tag's page was tested through its server, not in a browser`,
-    "a finder with no account sent a note; the owner got it by email and in the inbox; the reply reached the finder. Neither was sent the other's email, phone number or address, beyond what they typed. The page was tested through its server, not in a browser");
+  say('local', 'passed', `a database built from this version's ${steps.length} rollout steps, and the app's own server functions; an owner signed up and made tag ${tag.slice(0, 4)}…; a finder with no account sent a note and left an email for replies; the note reached the owner's inbox in QuR Tag; the owner's reply reached the finder's conversation; each was kept as typed, a phone number included; what the finder's steps answered, the owner's inbox, messages and scan list, and the ${mails.length} emails (written, never sent) held only the fields this check lists; none of these, nor the answer to the owner's reply, held the other's email or network address, and nothing written for the finder held the owner's name; a guessed conversation key showed nothing. Not tried: a real email arriving, the page in a browser or on a phone, or scanning a tag`,
+    "a finder with no account sent a note, and it reached the owner's inbox in QuR Tag; the owner's reply reached the finder's conversation. The emails about them were written and checked, but not sent. Neither side was given the other's email, phone number or address, beyond what they typed. Not tried: a real email arriving, the page in a browser or on a phone, or scanning a tag");
 }
 
 // ---------------------------------------------------------------- production: read only
@@ -381,9 +382,9 @@ async function production(): Promise<void> {
   must(v.status === 404 && vj?.message === "This tag isn't registered.", `the live finder page route answered ${v.status} for a tag that does not exist`, "a tag's page gave an error instead of loading");
   const s = await post('finder-send', { tag: unknownTag, body: '   ' });
   const sj = (await s.json().catch(() => null)) as { message?: string } | null;
-  must(s.status === 400 && sj?.message === 'Write a short note first.', `the live note route answered ${s.status} for an empty note`, 'sending a note on the live site gave an error');
-  say('production', 'passed', `${new URL(live).host}'s tag page serves the app, whose code calls both finder routes (${seenJs.size} files read); the page route answers "This tag isn't registered." for a made-up tag, and the note route refuses an empty note. Nothing was created and no one's data was read`,
-    'the tag page and its app are served, and a made-up tag and an empty note are turned away. The page was read, not opened in a browser');
+  must(s.status === 400 && sj?.message === 'Write a short note first.', `the live note route answered ${s.status} for an empty note`, 'the live site answered an empty note with an error');
+  say('production', 'passed', `${new URL(live).host}'s tag page serves the app, whose code calls both finder routes (${seenJs.size} files read); the page route answers "This tag isn't registered." for a made-up tag, and the note route refuses an empty note. Nothing was created and no one's data was read. Not tried: a real note, or the page in a browser or on a phone`,
+    "the tag's page answers, and a made-up tag and an empty note are turned away. Not tried: sending a real note, or opening the page in a browser or on a phone");
 }
 
 // ---------------------------------------------------------------- run
