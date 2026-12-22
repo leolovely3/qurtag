@@ -20,10 +20,12 @@
  *   people do: an owner signs up and makes a tag, a finder with no account opens it,
  *   sends a note and leaves an email for replies, the owner is emailed that a note came and
  *   has it in the inbox, the owner replies, the finder reads the reply on the page and is
- *   emailed it. Every answer either side gets, on every route the loop uses and the owner's
- *   scan list, carries only the fields listed in FIELDS, so a field added later fails the part
- *   until a person has looked at it; and every answer and every email is searched for the
- *   other side's email, name and network address. What a person types is
+ *   emailed it. What the finder's steps answer, the owner's inbox, messages and scan list,
+ *   and every email carry only the fields listed in FIELDS, so a field added later fails the
+ *   part until a person has looked at it. Those and the answer to the owner's reply are
+ *   searched for the other side's email and network address, and what goes to the finder for
+ *   the owner's name. The answers to the owner's sign-up, sign-in and new item come before any
+ *   finder, and are read only for what the next step needs. What a person types is
  *   delivered as typed, a phone number included: that is theirs to give.
  *   The tag's page is tested through its server, not in a browser, and no alert on an iPhone
  *   is captured, so the report claims neither.
@@ -341,7 +343,7 @@ async function local(): Promise<void> {
   must(!toOwner.some((m) => holds(JSON.stringify(m), FINDERS)), "an email to the owner holds the finder's email or network address", "the owner's email showed the finder's details");
   must(mails.every((m) => m.to === FINDER_EMAIL || m.to === OWNER_EMAIL), 'an email went to someone other than the owner and the finder');
 
-  say('local', 'passed', `a database built from this version's ${steps.length} rollout steps, and the app's own server functions; an owner signed up and made tag ${tag.slice(0, 4)}…; a finder with no account sent a note and left an email for replies; the owner got the note by email and in the inbox; the owner's reply reached the finder's conversation and email; each note was delivered as typed, a phone number included; every answer to either side, the scan list too, held only the fields this check lists, and no answer and none of the ${mails.length} emails (captured, not sent) held the other's email or network address, or the owner's name; a guessed conversation key showed nothing. The tag's page was tested through its server, not in a browser`,
+  say('local', 'passed', `a database built from this version's ${steps.length} rollout steps, and the app's own server functions; an owner signed up and made tag ${tag.slice(0, 4)}…; a finder with no account sent a note and left an email for replies; the owner got the note by email and in the inbox; the owner's reply reached the finder's conversation and email; each note was delivered as typed, a phone number included; what the finder's steps answered, the owner's inbox, messages and scan list, and the ${mails.length} emails (captured, not sent) held only the fields this check lists; none of these, nor the answer to the owner's reply, held the other's email or network address, and nothing sent to the finder held the owner's name; a guessed conversation key showed nothing. The tag's page was tested through its server, not in a browser`,
     "a finder with no account sent a note; the owner got it by email and in the inbox; the reply reached the finder. Neither was sent the other's email, phone number or address, beyond what they typed. The page was tested through its server, not in a browser");
 }
 
