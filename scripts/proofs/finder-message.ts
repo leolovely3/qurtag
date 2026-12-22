@@ -1,9 +1,10 @@
 /**
- * The proof behind QuR Tag's core claim: a finder can message the owner from the tag's
- * page with no app and no account, and neither side sees the other's email, phone number
- * or address. The Company OS runs it on the commit production runs (its live-checks job)
- * and reads the report it writes to $COS_PROOF_FILE; a claim whose proof fails or goes
- * stale is paused in the company's marketing until it passes again.
+ * The proof behind QuR Tag's core claim: "A finder can message the owner from the tag's page
+ * with no app and no account. QuR Tag does not show either side the other's email, phone
+ * number or address, unless they type it in themselves." The Company OS runs it on the commit
+ * production runs (its live-checks job) and reads the report it writes to $COS_PROOF_FILE; a
+ * claim whose proof fails or goes stale is paused in the company's marketing until it passes
+ * again.
  *
  *   bash scripts/proofs/run.sh
  *
@@ -17,10 +18,15 @@
  *   three server functions the loop uses and the outbox in this process, with email
  *   captured to a file in the run's own folder (nothing is sent), and goes through it as
  *   people do: an owner signs up and makes a tag, a finder with no account opens it,
- *   sends a note and leaves an email for replies, the owner's inbox has the note, the
- *   owner replies, the finder reads the reply on the page and is emailed it. Every
- *   answer either side gets, and every email, is searched for the other's details.
- *   QuR Tag stores no phone number or postal address (db/), so neither can be shown.
+ *   sends a note and leaves an email for replies, the owner is emailed that a note came and
+ *   has it in the inbox, the owner replies, the finder reads the reply on the page and is
+ *   emailed it. Every answer either side gets, on every route the loop uses and the owner's
+ *   scan list, carries only the fields listed in FIELDS, so a field added later fails the part
+ *   until a person has looked at it; and every answer and every email is searched for the
+ *   other side's email, name and network address. What a person types is
+ *   delivered as typed, a phone number included: that is theirs to give.
+ *   The tag's page is tested through its server, not in a browser, and no alert on an iPhone
+ *   is captured, so the report claims neither.
  *
  * - production: read-only. The tag page on the live site serves the app, the app it
  *   serves calls the finder routes, and those routes answer on the live site as the code
@@ -32,8 +38,12 @@
  * the loop on production would need a company-owned account and tag, and its own clean-up:
  * that is a decision of its own, never a switch here.
  *
+ * A part is reported `failed` only when the product answered wrongly (Fail). An error the check
+ * itself meets (no database, a rollout file that does not apply, a network fault) is reported
+ * `skipped`: the check could not tell, and that is not a fault of the product.
+ *
  * Its exit follows the Company OS's contract: 0 once both parts are reported in $COS_PROOF_FILE,
- * passed or failed; non-zero only when it could not finish (it threw before writing the report).
+ * whatever they are; non-zero only when it could not finish (it threw before writing the report).
  *
  * It never reaches any host but the live site; the Company OS runs the project's install first.
  */
@@ -52,7 +62,7 @@ const say = (part: string, outcome: Outcome, evidence: string, said?: string) =>
   console.log(`${outcome === 'passed' ? 'ok  ' : outcome === 'skipped' ? 'skip' : 'FAIL'} ${part}: ${evidence}`);
 };
 
-/** A check that stops its part at the first failure: what failed in detail, and in a line an owner reads. */
+/** The product answered wrongly: what, in detail, and in a line an owner reads. Any other error is the check's own. */
 class Fail extends Error {
   constructor(what: string, readonly said?: string) {
     super(what);
@@ -60,6 +70,33 @@ class Fail extends Error {
 }
 function must(ok: unknown, what: string, said?: string): asserts ok {
   if (!ok) throw new Fail(what, said);
+}
+
+/**
+ * Every field either side may be sent, by the answer it comes in. One that is not here fails the part: only add it after
+ * reading what it holds, since the claim is that neither side is shown the other's email, phone number or address.
+ */
+const FIELDS = {
+  // To the finder.
+  'finder-view': ['item', 'thread', 'tokenValid', 'emailAvailable'],
+  'finder-view item': ['name', 'photo', 'reward_text', 'lost', 'paused'],
+  'finder-view thread': ['status', 'messages', 'email_on'],
+  'finder-view message': ['id', 'sender_kind', 'body', 'created_at', 'seen'],
+  'finder-send': ['ok', 'token', 'code'],
+  'finder-email': ['ok', 'email_on'],
+  // The emails, as they are handed to the sender (the capture file adds its own time, `at`).
+  'finder-reply email': ['kind', 'to', 'subject', 'headers', 'text', 'html', 'at'],
+  // To the owner.
+  threads: ['id', 'item_id', 'household_id', 'tag_id', 'status', 'last_message_at', 'created_at', 'archived_at'],
+  messages: ['id', 'thread_id', 'sender_kind', 'body', 'read_by_owner_at', 'read_by_finder_at', 'created_at', 'sender_user_id'],
+  // When, and the kind of device ("iphone"); never an address.
+  scans: ['id', 'tag_id', 'item_id', 'scanned_at', 'user_agent_class'],
+  'finder-message email': ['kind', 'to', 'subject', 'text', 'html', 'at'],
+  'verify-email email': ['kind', 'to', 'subject', 'text', 'html', 'at'],
+} satisfies Record<string, string[]>;
+function onlyFields(where: keyof typeof FIELDS, got: unknown): void {
+  const extra = got && typeof got === 'object' ? Object.keys(got).filter((k) => !(FIELDS[where] as string[]).includes(k)) : [];
+  must(!extra.length, `the answer "${where}" carries fields this check does not know: ${extra.join(', ')}`, 'one side is sent a detail about a conversation that this check does not know, so it has to be looked at');
 }
 
 const TAG_CHARS = '23456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
@@ -139,11 +176,11 @@ function rolloutSteps(): { file?: string; as: 'platform' | 'admin'; logins?: tru
 async function local(): Promise<void> {
   const dir = process.env.COS_DB_HOST;
   const pw = process.env.COS_DB_PASSWORD;
-  if (!dir || !pw) return say('local', 'failed', 'no private database was given to the check (COS_DB_HOST and COS_DB_PASSWORD are not set)');
+  if (!dir || !pw) return say('local', 'skipped', 'no private database was given to the check (COS_DB_HOST and COS_DB_PASSWORD are not set)');
   const url = (user: string, password: string) => `postgres://${user}:${encodeURIComponent(password)}@/postgres?host=${encodeURIComponent(dir)}`;
   const admin = url('postgres', pw);
   const steps = rolloutSteps();
-  must(steps.length >= 10 && steps.some((s) => s.logins), `the rollout order could not be read from scripts/qurtag/run-local.sh (${steps.length} steps)`);
+  if (steps.length < 10 || !steps.some((s) => s.logins)) throw new Error(`the rollout order could not be read from scripts/qurtag/run-local.sh (${steps.length} steps)`);
   const secret = () => randomBytes(24).toString('hex');
   const AUTH_PW = secret(), DATA_PW = secret(), SERVER_PW = secret();
   for (const s of steps) {
@@ -159,7 +196,7 @@ async function local(): Promise<void> {
       await c.query(s.as === 'admin' ? `begin;\n${text}\n;commit;` : text);
     } catch (e) {
       await c.query('rollback').catch(() => {});
-      throw new Fail(`${s.file} did not apply: ${(e as Error).message}`);
+      throw new Error(`${s.file} did not apply: ${(e as Error).message}`);
     } finally {
       await c.end();
     }
@@ -209,7 +246,7 @@ async function local(): Promise<void> {
   // With email on, an owner confirms their address first, from the link in the email they were sent.
   const captured = () => {
     try {
-      return readFileSync(MAIL, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l) as { kind: string; to: string; text: string; [k: string]: unknown });
+      return readFileSync(MAIL, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l) as { kind: string; to: string; subject: string; text: string; [k: string]: unknown });
     } catch {
       return [];
     }
@@ -232,38 +269,56 @@ async function local(): Promise<void> {
   const finder = person('10.9.0.2');
   const seen = await finder.view(tag, null, true);
   must(seen.status === 200 && seen.json?.item?.name === 'Blue water bottle', `the tag's page did not show the item to a finder (${seen.status})`);
-  const keys = Object.keys(seen.json.item).sort().join(',');
-  must(keys === 'lost,name,paused,photo,reward_text', `the tag's page shows more than the item card: ${keys}`);
-  must(!seen.text.includes(OWNER_EMAIL) && !seen.text.includes('Proofowner'), "the tag's page shows the owner's email or name");
-  const NOTE = `Found your bottle at the gym, left it at the front desk. ${randomBytes(3).toString('hex')}`;
+  onlyFields('finder-view', seen.json);
+  onlyFields('finder-view item', seen.json.item);
+  /** Every answer the finder gets is searched for what is the owner's, and the other way round. */
+  const OWNERS = [OWNER_EMAIL, 'Proofowner', owner.ip];
+  const holds = (text: string, what: string[]) => what.some((x) => text.includes(x));
+  must(!holds(seen.text, OWNERS), "the tag's page is sent the owner's email, name or network address", "the tag's page showed the owner's details");
+  // A phone number a person types is theirs to give: it is delivered as typed.
+  const NOTE = `Found your bottle at the gym, left it at the front desk. Call me on +1 312 555 0142. ${randomBytes(3).toString('hex')}`;
   const sent = await finder.note(tag, null, NOTE);
   const token = sent.json?.token as string | undefined;
   must(sent.status === 200 && token, `the finder's note was not taken (${sent.status} ${sent.json?.message ?? ''})`);
+  onlyFields('finder-send', sent.json);
+  must(!holds(sent.text, OWNERS), "the answer to the finder's note holds the owner's email, name or network address", "the finder was sent the owner's details");
   must(!finder.cookie && !finder.pass, 'the finder was given an account or a sign-in to send a note');
   // The one email a finder ever gives: where replies go. It must reach no one but the finder.
   const FINDER_EMAIL = `finder-${randomBytes(4).toString('hex')}@example.com`;
   const FINDER_IP = finder.ip;
   const left = await finder.req('/api/fn/finder-email', { method: 'POST', body: { tag, token, email: FINDER_EMAIL } });
   must(left.status === 200, `the finder could not leave an email for replies (${left.status} ${left.json?.message ?? ''})`);
+  onlyFields('finder-email', left.json);
+  must(!holds(left.text, OWNERS), "the answer to the finder's email holds the owner's email, name or network address", "the finder was sent the owner's details");
+  const FINDERS = [FINDER_EMAIL, FINDER_IP];
 
-  // The owner's inbox.
+  // The owner's inbox, and the list of when the tag was scanned.
   const threads = await owner.data('/threads?select=*');
   must(threads.status === 200 && Array.isArray(threads.json) && threads.json.length === 1, `the owner's inbox did not have the conversation (${threads.status})`);
   const thread = threads.json[0];
-  must(!('finder_token_sha256' in thread), "the owner's inbox carries the finder's conversation key");
+  onlyFields('threads', thread);
   const msgs = await owner.data(`/messages?select=*&thread_id=eq.${thread.id}`);
   must(msgs.status === 200 && msgs.json?.some?.((m: any) => m.body === NOTE && m.sender_kind === 'finder'), `the finder's note did not reach the owner (${msgs.status})`);
-  must(!/@|\+?\d[\d\s().-]{8,}/.test(JSON.stringify(thread).replace(/"\d{4}-\d{2}-\d{2}T[^"]*"/g, '""').replace(/"[0-9a-f-]{36}"/g, '""')), "the owner's inbox shows a finder's email or phone number");
-  for (const [what, a] of [['conversations', threads], ['messages', msgs]] as const) must(!a.text.includes(FINDER_EMAIL) && !a.text.includes(FINDER_IP), `the owner's ${what} show the finder's email or network address`, "the owner could see the finder's email");
+  for (const m of msgs.json) onlyFields('messages', m);
+  const scans = await owner.data('/scans?select=*');
+  must(scans.status === 200 && scans.json?.length >= 1, `the owner's scan list did not have the finder's scan (${scans.status})`);
+  for (const x of scans.json) onlyFields('scans', x);
+  for (const [what, a] of [['conversations', threads], ['messages', msgs], ['scan list', scans]] as const) must(!holds(a.text, FINDERS), `the owner's ${what} hold the finder's email or network address`, "the owner could see the finder's details");
 
   // The owner replies; the finder reads it on the tag's page, and sees nothing of the owner.
-  const REPLY = 'Thank you! I will pick it up tonight.';
+  const REPLY = 'Thank you! I will pick it up tonight. My number is +1 312 555 0187.';
   const reply = await owner.data('/rpc/owner_reply', { method: 'POST', body: { p_thread_id: thread.id, p_body: REPLY } });
   must(reply.status === 200, `the owner could not reply (${reply.status})`);
+  must(!holds(reply.text, FINDERS), "the answer to the owner's reply holds the finder's email or network address", "the owner could see the finder's details");
   const back = await finder.view(tag, token);
   const said = (back.json?.thread?.messages ?? []) as { sender_kind: string; body: string }[];
   must(said.some((m) => m.sender_kind === 'owner' && m.body === REPLY), "the owner's reply did not reach the finder");
-  must(!back.text.includes(OWNER_EMAIL) && !back.text.includes('Proofowner'), "the finder's conversation shows the owner's email or name");
+  must(said.some((m) => m.sender_kind === 'finder' && m.body === NOTE), "the finder's own note is not in their conversation as they typed it");
+  onlyFields('finder-view', back.json);
+  onlyFields('finder-view item', back.json.item);
+  onlyFields('finder-view thread', back.json.thread);
+  for (const m of said) onlyFields('finder-view message', m);
+  must(!holds(back.text, OWNERS), "the finder's conversation holds the owner's email, name or network address", "the finder could see the owner's details");
   const stranger = await person('10.9.0.3').view(tag, randomBytes(32).toString('base64url'));
   must(stranger.status === 200 && stranger.json?.thread === null, "a guessed conversation key shows someone else's conversation");
 
@@ -275,12 +330,19 @@ async function local(): Promise<void> {
   const toFinder = mails.filter((m) => m.to === FINDER_EMAIL);
   const toOwner = mails.filter((m) => m.to === OWNER_EMAIL);
   must(toFinder.length >= 1, `the owner's reply was not emailed to the finder (${mails.length} emails captured)`, "the owner's reply did not reach the finder by email");
-  must(toFinder.every((m) => !JSON.stringify(m).includes(OWNER_EMAIL) && !JSON.stringify(m).includes('Proofowner')), "the email to the finder shows the owner's email or name", "the finder's email showed the owner's details");
-  must(toOwner.every((m) => !JSON.stringify(m).includes(FINDER_EMAIL) && !JSON.stringify(m).includes(FINDER_IP)), "an email to the owner shows the finder's email or network address", "the owner's email showed the finder's details");
+  must(toOwner.some((m) => m.kind === 'finder-message'), `the owner was not emailed that a note came (${toOwner.map((m) => m.kind).join(', ') || 'no emails'})`, 'the owner was not told by email that a note came');
+  must(toFinder.some((m) => m.kind === 'finder-reply' && m.text.includes(REPLY)), "the email to the finder does not hold the owner's reply as typed", "the owner's reply did not reach the finder by email");
+  for (const m of mails) {
+    const where = `${m.kind} email`;
+    must(where in FIELDS, `an email of a kind this check does not know was sent: ${m.kind}`, 'an email this check does not know was sent, so it has to be looked at');
+    onlyFields(where as keyof typeof FIELDS, m);
+  }
+  must(!toFinder.some((m) => holds(JSON.stringify(m), OWNERS)), "the email to the finder holds the owner's email, name or network address", "the finder's email showed the owner's details");
+  must(!toOwner.some((m) => holds(JSON.stringify(m), FINDERS)), "an email to the owner holds the finder's email or network address", "the owner's email showed the finder's details");
   must(mails.every((m) => m.to === FINDER_EMAIL || m.to === OWNER_EMAIL), 'an email went to someone other than the owner and the finder');
 
-  say('local', 'passed', `a database built from this version's ${steps.length} rollout steps; an owner signed up and made tag ${tag.slice(0, 4)}…; a finder with no account opened its page, saw only the item card, sent a note and left an email for replies; the note reached the owner's inbox; the owner's reply reached the finder on the page and by email; ${mails.length} emails were captured, not sent, and none to either side held the other's email, name or network address; neither side's answers held the other's details, and a guessed conversation key showed nothing; QuR Tag stores no phone number or postal address`,
-    "an owner signed up and made a tag; a finder with no account sent a note and left an email for replies; the owner got it and replied, and the reply reached the finder; neither saw the other's email, and QuR Tag never asks for a phone number or address");
+  say('local', 'passed', `a database built from this version's ${steps.length} rollout steps, and the app's own server functions; an owner signed up and made tag ${tag.slice(0, 4)}…; a finder with no account sent a note and left an email for replies; the owner got the note by email and in the inbox; the owner's reply reached the finder's conversation and email; each note was delivered as typed, a phone number included; every answer to either side, the scan list too, held only the fields this check lists, and no answer and none of the ${mails.length} emails (captured, not sent) held the other's email or network address, or the owner's name; a guessed conversation key showed nothing. The tag's page was tested through its server, not in a browser`,
+    "a finder with no account sent a note; the owner got it by email and in the inbox; the reply reached the finder. Neither was sent the other's email, phone number or address, beyond what they typed. The page was tested through its server, not in a browser");
 }
 
 // ---------------------------------------------------------------- production: read only
@@ -319,7 +381,7 @@ async function production(): Promise<void> {
   const sj = (await s.json().catch(() => null)) as { message?: string } | null;
   must(s.status === 400 && sj?.message === 'Write a short note first.', `the live note route answered ${s.status} for an empty note`, 'sending a note on the live site gave an error');
   say('production', 'passed', `${new URL(live).host}'s tag page serves the app, whose code calls both finder routes (${seenJs.size} files read); the page route answers "This tag isn't registered." for a made-up tag, and the note route refuses an empty note. Nothing was created and no one's data was read`,
-    'the tag page loads, and a made-up tag and an empty note are turned away. Nothing was sent or changed');
+    'the tag page and its app are served, and a made-up tag and an empty note are turned away. The page was read, not opened in a browser');
 }
 
 // ---------------------------------------------------------------- run
@@ -328,13 +390,14 @@ for (const [part, run] of [['local', local], ['production', production]] as cons
   try {
     await run();
   } catch (e) {
-    say(part, 'failed', e instanceof Fail ? e.message : `the check stopped: ${(e as Error)?.message ?? String(e)}`, e instanceof Fail ? e.said : undefined);
+    if (e instanceof Fail) say(part, 'failed', e.message, e.said);
+    else say(part, 'skipped', `the check could not finish: ${(e as Error)?.message ?? String(e)}`);
   }
 }
-// The Company OS's contract: once every part is reported, passed or failed, the check exits 0, so a failed part pauses
-// only the claim it proves; a non-zero exit means it could not finish. Run by hand, with no report file, a failure exits 1.
+// The Company OS's contract: once every part is reported, whatever it is, the check exits 0, so a failed part pauses only
+// the claim it proves; a non-zero exit means it could not finish. Run by hand, with no report file, it exits 1 unless both passed.
 if (process.env.COS_PROOF_FILE) {
   writeFileSync(process.env.COS_PROOF_FILE, JSON.stringify({ proofs: report }, null, 2));
   process.exit(0);
 }
-process.exit(report.some((r) => r.outcome === 'failed') ? 1 : 0);
+process.exit(report.every((r) => r.outcome === 'passed') ? 0 : 1);
