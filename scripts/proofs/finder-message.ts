@@ -108,7 +108,10 @@ const randomTag = () => Array.from(randomBytes(12), (b) => TAG_CHARS[b % TAG_CHA
 // ---------------------------------------------------------------- a person's requests
 
 type Handler = (r: Request) => Promise<Response>;
-type Answer = { status: number; json: any; text: string };
+// What an answer holds is what this check looks at, field by field, so its shape is not assumed here.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Json = any;
+type Answer = { status: number; json: Json; text: string };
 
 class Person {
   cookie = '';
@@ -144,7 +147,7 @@ class Person {
       }
     }
     const text = await r.text();
-    let json: any = null;
+    let json: Json = null;
     try {
       json = text ? JSON.parse(text) : null;
     } catch {
@@ -301,7 +304,7 @@ async function local(): Promise<void> {
   const thread = threads.json[0];
   onlyFields('threads', thread);
   const msgs = await owner.data(`/messages?select=*&thread_id=eq.${thread.id}`);
-  must(msgs.status === 200 && msgs.json?.some?.((m: any) => m.body === NOTE && m.sender_kind === 'finder'), `the finder's note did not reach the owner (${msgs.status})`);
+  must(msgs.status === 200 && msgs.json?.some?.((m: Json) => m.body === NOTE && m.sender_kind === 'finder'), `the finder's note did not reach the owner (${msgs.status})`);
   for (const m of msgs.json) onlyFields('messages', m);
   const scans = await owner.data('/scans?select=*');
   must(scans.status === 200 && scans.json?.length >= 1, `the owner's scan list did not have the finder's scan (${scans.status})`);
