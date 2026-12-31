@@ -209,7 +209,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         error:
           error.message === 'membership_active'
             ? 'Your membership is still renewing. Cancel it first (Membership, then Manage), then delete your account, so you are not charged for an account that no longer exists.'
-            : 'Could not delete the account. Try again, or email info@impactconsulting.ai.',
+            : 'Could not delete the account. Try again, or email support@qurtag.com.',
       };
     }
     clearDataPass();

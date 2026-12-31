@@ -28,7 +28,7 @@ export async function sendSupport(input: { topic: SupportTopic; message: string;
     });
     if (r.ok) return { ok: true };
     const j = (await r.json().catch(() => null)) as { message?: string } | null;
-    return { ok: false, error: j?.message ?? 'Could not send your message. Please try again, or write to info@impactconsulting.ai.' };
+    return { ok: false, error: j?.message ?? 'Could not send your message. Please try again, or write to support@qurtag.com.' };
   } catch {
     return { ok: false, error: 'Could not reach QuR Tag. Check your connection and try again.' };
   }

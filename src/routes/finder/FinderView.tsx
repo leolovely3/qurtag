@@ -182,10 +182,10 @@ export function FinderView() {
           If you have the item, you can still help. Hand it in where you found it (a front desk, staff or
           lost property), or email us at{' '}
           <a
-            href="mailto:info@impactconsulting.ai?subject=I%20found%20something%20with%20a%20QuR%20Tag"
+            href="mailto:support@qurtag.com?subject=I%20found%20something%20with%20a%20QuR%20Tag"
             className="font-medium text-ink-900 underline underline-offset-4"
           >
-            info@impactconsulting.ai
+            support@qurtag.com
           </a>{' '}
           with the code printed on the tag and where you found it. We will try to reach the owner.
         </p>
@@ -416,7 +416,7 @@ export function FinderView() {
           The owner sees only what you write. They do not see your phone number, email or location, and
           you do not see theirs. Do not share more than you want to.{' '}
           <a
-            href="mailto:info@impactconsulting.ai?subject=Problem%20with%20a%20QuR%20Tag%20page"
+            href="mailto:support@qurtag.com?subject=Problem%20with%20a%20QuR%20Tag%20page"
             className="underline underline-offset-4 hover:text-ink-900"
           >
             Report a problem with this page

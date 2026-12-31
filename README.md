@@ -13,7 +13,7 @@ The landing page is at `/`, the app at `/app`, a tag's page at `/find/<tag code>
 `/<short code>` (for example qurtag.com/k7m2p4), which sends the visitor to the same page.
 
 Run by Impact Consulting AI LLC, a Florida limited liability company. Contact:
-info@impactconsulting.ai.
+support@qurtag.com, which forwards to info@impactconsulting.ai.
 
 ## Backend
 
@@ -74,9 +74,8 @@ finders' conversation codes and emails; when it is not set, `QURTAG_AUTH_SECRET`
 `~/Claude/Backups/QurTag/secrets.env` on the founder's Mac. Email: `RESEND_API_KEY` (server side only) and
 `QURTAG_EMAIL_FROM` (default `QuR Tag <no-reply@qurtag.com>`; the domain must be verified in
 Resend). Replies go to `QURTAG_SUPPORT_EMAIL` when it is set, which is also the footer of every email to a person;
-until then, to info@impactconsulting.ai. Set it to `support@qurtag.com` **only after** that address receives mail and forwards it
-to info@impactconsulting.ai (qurtag.com has no mail server yet, so first add forwarding, for example Cloudflare Email Routing or
-a Google Workspace alias, and send a test to it). Outlook flags a Reply-To on another domain than the From, so this is the fix for
+otherwise to info@impactconsulting.ai. Production has `support@qurtag.com`, which forwards to info@impactconsulting.ai, as do
+info@ and hello@ on qurtag.com. No other address there is received. Outlook flags a Reply-To on another domain than the From, so this is the fix for
 confirmation emails landing in Junk.
 
 ### Measures (first-party, aggregate)
@@ -319,7 +318,7 @@ Database half: `db/moderation.sql` (rollout step 9, needs steps 3, 7 and 8). Ser
 | Report | Under each finder note in a conversation: Report, with a reason (harassment, spam, threats, inappropriate, other) and an optional comment. The note is hidden from the owner at once and goes to `qurtag.message_reports`. After a report the app offers to block the finder | `src/routes/app/InboxThread.tsx`, `qurtag.report_message` |
 | Respond within 24 hours | Super Admin area (`/app/admin`), "Reported notes": open reports oldest first, with the note's text, the reason, the owner's comment and the item. Actions: **Hide for everyone**, **Dismiss**, **Block finder**. Each closes the report and is written to the admin log (`hide_message`, `dismiss_report`, `block_finder`) in the same step | `src/routes/app/Admin.tsx`, `qurtag.admin_reports_list`, `admin_report_resolve` |
 | Block | "Block this finder" on a conversation (under More). The finder's conversation token can no longer write (a trigger on `messages` refuses it, whichever function inserts), the conversation and its notes leave the owner's inbox, and the finder gets only "This conversation is closed." For 30 days, new conversations on any tag of the household from the same network (a keyed hash of the address, `qurtag.finder_blocks`, rollout step 13) are refused with the same words as a paused tag, so a block is not announced. Someone on another network can still write; "Pause new notes on this tag" stops that. Owners see and unblock blocked finders in Settings, under Blocked finders (unblocking lifts the network block); a finder a Super Admin blocked cannot be unblocked by the owner | `src/components/moderation/BlockedFinders.tsx`, `qurtag.block_finder`, `unblock_finder`, `my_blocked_finders` |
-| Published contact | /terms section 9 (zero tolerance, how to report and block, reports reviewed within 24 hours), the Help answer "Report or block a finder", and a "Report a problem with this page" link on the finder's page. Contact stays info@impactconsulting.ai | `src/routes/marketing/Terms.tsx`, `Help.tsx`, `src/routes/finder/FinderView.tsx` |
+| Published contact | /terms section 9 (zero tolerance, how to report and block, reports reviewed within 24 hours), the Help answer "Report or block a finder", and a "Report a problem with this page" link on the finder's page. Contact is support@qurtag.com | `src/routes/marketing/Terms.tsx`, `Help.tsx`, `src/routes/finder/FinderView.tsx` |
 
 - The Company OS counts: `qurtag.factory_metrics` returns `reports_open`, `reports_30d` and
   `reports_oldest_open_days`, and **also adds open reports to `support_open`, `support_30d` and

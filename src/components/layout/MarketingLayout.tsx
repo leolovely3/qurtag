@@ -241,7 +241,7 @@ function MarketingSite() {
               <Link to="/privacy" className="min-h-11 flex items-center text-ink-700 hover:opacity-70 transition-opacity">Privacy</Link>
               <Link to="/terms" className="min-h-11 flex items-center text-ink-700 hover:opacity-70 transition-opacity">Terms</Link>
               <Link to="/security" className="min-h-11 flex items-center text-ink-700 hover:opacity-70 transition-opacity">Security</Link>
-              <a href="mailto:info@impactconsulting.ai" className="min-h-11 flex items-center text-ink-700 hover:opacity-70 transition-opacity break-all">info@impactconsulting.ai</a>
+              <a href="mailto:support@qurtag.com" className="min-h-11 flex items-center text-ink-700 hover:opacity-70 transition-opacity break-all">support@qurtag.com</a>
             </div>
           </div>
           <div className="border-t border-hairline py-5 text-sm text-muted">

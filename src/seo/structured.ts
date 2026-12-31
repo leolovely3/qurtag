@@ -26,8 +26,8 @@ export function homeStructuredData(): object {
         name: 'Impact Consulting AI LLC',
         brand: { '@type': 'Brand', name: SITE_NAME },
         logo: `${SITE_ORIGIN}/icons/icon-512.png`,
-        email: 'info@impactconsulting.ai',
-        contactPoint: { '@type': 'ContactPoint', contactType: 'customer support', email: 'info@impactconsulting.ai' },
+        email: 'support@qurtag.com',
+        contactPoint: { '@type': 'ContactPoint', contactType: 'customer support', email: 'support@qurtag.com' },
       },
       {
         '@type': 'WebSite',

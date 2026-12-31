@@ -35,9 +35,9 @@ export const CONTACT_EMAIL = 'info@impactconsulting.ai';
 
 /**
  * The address a person can write back to: the Reply-To and the footer of every email sent to a person.
- * Set QURTAG_SUPPORT_EMAIL to a qurtag.com address (support@qurtag.com) once that address receives mail
- * and forwards it to the company inbox. It is not the default because qurtag.com has no mail server of
- * its own yet: a Reply-To nobody receives would lose every reply. The company inbox, CONTACT_EMAIL, is
+ * Production sets QURTAG_SUPPORT_EMAIL to support@qurtag.com, which forwards to the company inbox; the
+ * pages show the same address (src/lib/contact.ts). Set only an address that is received: a Reply-To
+ * nobody receives would lose every reply. The company inbox, CONTACT_EMAIL, is
  * still where our own notices (reports, contact form) are delivered.
  */
 export function supportAddress(env: NodeJS.ProcessEnv = process.env): string {
