@@ -397,7 +397,7 @@ function MembershipScreen() {
             : 'If you subscribe on the web, you can cancel on this page at any time.'}{' '}
           If you think you were charged by mistake, use{' '}
           <button type="button" onClick={() => setAsking(true)} className="inline-flex min-h-[44px] items-center align-middle text-left underline underline-offset-4 text-ink-900">Question about a charge?</button>
-          {' '}above, or email info@impactconsulting.ai if you cannot sign in.
+          {' '}above, or email support@qurtag.com if you cannot sign in.
         </p>
         )}
         <p>

@@ -30,7 +30,7 @@ export function BlockedFinders() {
       toast.show({
         kind: 'error',
         title: r.byAdmin ? 'This finder was blocked by QuR Tag' : "Couldn't unblock this finder",
-        body: r.byAdmin ? 'Write to info@impactconsulting.ai if you think that was a mistake.' : 'Check your connection and try again.',
+        body: r.byAdmin ? 'Write to support@qurtag.com if you think that was a mistake.' : 'Check your connection and try again.',
       });
     } else {
       toast.show({ kind: 'success', title: 'Finder unblocked', body: 'Their conversation is back in your inbox.' });

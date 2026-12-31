@@ -77,7 +77,7 @@ export function EmailCheck({ from, onConfirmed, compact = false }: { from: strin
           {missing && (
             <p className="text-sm text-ink-700 text-pretty">
               Give it a few minutes and look in spam again. Check that {user?.email ?? 'your address'} is right in Account.
-              Still nothing? Send another, or write to info@impactconsulting.ai and we will look into it. Notes always
+              Still nothing? Send another, or write to support@qurtag.com and we will look into it. Notes always
               wait in your QuR Tag inbox too.
             </p>
           )}

@@ -117,7 +117,7 @@ const REASONS: Record<string, [number, string, string]> = {
   bad_topic: [400, 'bad_topic', 'Pick what your question is about.'],
   empty_message: [400, 'empty_message', 'Write your message first.'],
   too_long: [400, 'too_long', 'Keep your message under 4000 characters.'],
-  too_many: [429, 'too_many', 'You have sent several messages already. Please wait an hour, or write to info@impactconsulting.ai.'],
+  too_many: [429, 'too_many', 'You have sent several messages already. Please wait an hour, or write to support@qurtag.com.'],
 };
 
 function fromDatabase(e: unknown): Response {

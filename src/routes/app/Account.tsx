@@ -144,7 +144,7 @@ export function Account() {
             {icon(Mail)}
             <span className="flex min-w-0 flex-1 flex-col gap-0.5">
               <span className="text-base font-medium text-ink-900 [overflow-wrap:anywhere]">{user?.email}</span>
-              <span className="text-sm text-muted text-pretty">The email you sign in with. To change it, write to info@impactconsulting.ai. Finders never see it.</span>
+              <span className="text-sm text-muted text-pretty">The email you sign in with. To change it, write to support@qurtag.com. Finders never see it.</span>
             </span>
           </div>
           <button type="button" onClick={() => setPwOpen(true)} className={row}>

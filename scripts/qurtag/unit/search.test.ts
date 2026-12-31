@@ -49,7 +49,7 @@ test('the Help page markup is the visible list of questions, with plain answers'
     assert.ok(!/[[\]{}]/.test(q.acceptedAnswer.text), `${q.name}: markers left in the answer`);
     assert.ok(q.acceptedAnswer.text.length > 20);
   }
-  assert.equal(plainAnswer('Read [the guide](/make-it-last) or email {contact}.'), 'Read the guide or email info@impactconsulting.ai.');
+  assert.equal(plainAnswer('Read [the guide](/make-it-last) or email {contact}.'), 'Read the guide or email support@qurtag.com.');
   assert.ok(visibleFaqs(false).every((f) => !f.paid));
 });
 
