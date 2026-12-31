@@ -10,6 +10,7 @@ import { fetchMembership, type Membership } from '@/lib/membership';
 import { DetailWarning } from '@/components/ui/DetailWarning';
 import { NAME_HINT } from '@/lib/personalDetails';
 import { PhotoUploader } from '@/components/ui/PhotoUploader';
+import { Skeleton } from '@/components/ui/Skeleton';
 import { useAuth } from '@/lib/auth';
 import { createItemWithPrintableTag, fetchPrimaryHouseholdId } from '@/lib/queries';
 import { Link } from 'react-router-dom';
@@ -34,6 +35,8 @@ export function StartSetup() {
   const toast = useToast();
   // After the first item is saved, the iPhone app explains alerts before asking (components/push/PushPrimer.tsx).
   const [primerFor, setPrimerFor] = useState<{ item: string; next: string } | null>(null);
+  // The form waits for the plan's answer, so at the limit the add form is never shown for a moment first.
+  const [limitChecked, setLimitChecked] = useState(false);
 
   useEffect(() => {
     if (loading) return;
@@ -43,7 +46,9 @@ export function StartSetup() {
     }
     fetchPrimaryHouseholdId().then(setHouseholdId);
     // The plan's limit is checked when the form opens, so nobody fills it in for nothing.
-    void fetchMembership().then((m) => setFull(m && !m.can_add_items ? m : null));
+    void fetchMembership()
+      .then((m) => setFull(m && !m.can_add_items ? m : null))
+      .finally(() => setLimitChecked(true));
 
     // Pre-fill from what they typed at /start, then drop the pending record.
     const pending = getPendingItem();
@@ -102,7 +107,9 @@ export function StartSetup() {
           if (next) navigate(next);
         }}
       />
-      {full ? (
+      {!limitChecked ? (
+        <Skeleton className="h-72 w-full rounded-modal" />
+      ) : full ? (
         <LimitReached membership={full} />
       ) : (
       <form onSubmit={onSubmit} className="flex flex-col gap-5" noValidate>

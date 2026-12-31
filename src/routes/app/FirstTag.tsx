@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
-import { Backpack, Bell, Check, Glasses, GlassWater, Guitar, KeyRound, Laptop, Lock, ScanLine, Sparkles } from 'lucide-react';
+import { Backpack, Bell, Check, Glasses, GlassWater, Guitar, KeyRound, Laptop, Lock, PawPrint, ScanLine, Sparkles } from 'lucide-react';
 import { AppPage } from '@/components/layout/AppPage';
 import { buttonClasses } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
@@ -28,16 +28,17 @@ import { buildPreview, buildSheet } from '@/lib/tagStyles';
 import { recordStep } from '@/lib/useGettingStarted';
 
 /**
- * The first-tag walkthrough at /app/first-tag: what to tag, a photo, a word for the finder,
- * the tag style, print (or save the PDF), a scan of the printed tag, and the way alerts arrive
- * (the iPhone's alerts in the app; on the web, the email check, when email is on). It opens after
- * sign-up and whenever the account has no items, can be skipped, and resumes from Items.
+ * The first-tag walkthrough at /app/first-tag: what to tag and what to call it, a photo and a word
+ * for the finder (one step), the tag style, print (or save the PDF), a scan of the printed tag, and
+ * the way alerts arrive (the iPhone's alerts in the app; on the web, the email check, when email is
+ * on). Six steps, five when there is no last step. It opens after sign-up and whenever the account
+ * has no items, can be skipped, and resumes from Items.
  *
- * The item is saved when the person leaves step 3, so the rest of the walkthrough works on
- * a real tag. Where they are is kept per account on this device (qurtag.first-tag.<id>), so
+ * The item is saved when the person leaves step 2, so the rest of the walkthrough works on
+ * a real tag. Where they are is kept per account on this device (qurtag.first-tag.v2.<id>), so
  * closing the app mid-way resumes at the same step.
  *
- * Print is the main action of step 5 and "I have printed it" comes after it. The test (step 6)
+ * Print is the main action of step 4 and "I have printed it" comes after it. The test (step 5)
  * asks for a scan of the printed tag with the phone camera, the only test of the paper itself
  * (scaling, a smudge, the wrong printer setting), and the owner says whether it opened. The test
  * view of the finder page (/find/<code>#test=1) is the fallback for someone with no tag yet: it
@@ -53,7 +54,7 @@ import { recordStep } from '@/lib/useGettingStarted';
  */
 const OWN_SCAN_NOTE = 'If your phone’s browser is signed in to QuR Tag, your own scan is not counted as a finder’s scan. If it is not signed in, the scan shows in your scan history like a finder’s.';
 
-const ICONS = { GlassWater, Laptop, Backpack, KeyRound, Glasses, Guitar, Sparkles } as const;
+const ICONS = { GlassWater, Laptop, Backpack, KeyRound, PawPrint, Glasses, Guitar, Sparkles } as const;
 
 const WORDS = [
   "Thank you! There's a reward for its safe return.",
@@ -72,7 +73,8 @@ interface Saved {
 }
 
 const EMPTY: Saved = { step: 1, pick: null, name: '', reward: '', photo: null, styleId: null, created: null };
-const key = (userId: string) => `qurtag.first-tag.${userId}`;
+// v2: the photo and the word became one step, so a step number saved by the older walkthrough means something else.
+const key = (userId: string) => `qurtag.first-tag.v2.${userId}`;
 
 function load(userId: string): Saved | null {
   try {
@@ -112,7 +114,7 @@ export function FirstTag() {
   useEffect(() => {
     if (!alertsStep) void fetchEmailConfig().then((c) => setEmailFrom(c?.email ? c.from : null));
   }, [alertsStep]);
-  const total = alertsStep || emailFrom ? 7 : 6;
+  const total = alertsStep || emailFrom ? 6 : 5;
 
   useEffect(() => {
     if (loading) return;
@@ -172,7 +174,7 @@ export function FirstTag() {
   }, [s.created]);
 
   useEffect(() => {
-    if (s.step === 7 && alertsStep) void pushPermission().then((v) => setAlerts(v === 'granted' ? 'granted' : v === 'denied' ? 'denied' : 'unknown'));
+    if (s.step === 6 && alertsStep) void pushPermission().then((v) => setAlerts(v === 'granted' ? 'granted' : v === 'denied' ? 'denied' : 'unknown'));
   }, [s.step, alertsStep]);
 
   const styleId: StyleId = s.styleId ?? recommendStyle(s.pick, s.name);
@@ -215,14 +217,14 @@ export function FirstTag() {
       ...prev,
       pick: p.id,
       // A pick fills the name; the person's own edits are kept if they already typed something else.
-      name: prev.pick === null || prev.name === '' || PICKS.some((x) => x.name === prev.name) ? p.name : prev.name,
+      name: prev.name === '' || PICKS.some((x) => x.name === prev.name) ? p.name : prev.name,
       styleId: null,
     }));
   }
 
   async function makeTag() {
     if (s.created) {
-      go(4);
+      go(3);
       return;
     }
     setError('');
@@ -237,13 +239,13 @@ export function FirstTag() {
       setError(result.error);
       return;
     }
-    setS((p) => ({ ...p, created: result, step: 4 }));
+    setS((p) => ({ ...p, created: result, step: 3 }));
     window.scrollTo(0, 0);
   }
 
   /** After the test: alerts (iPhone), the email check (web, when email is on), or done. */
   function afterTest() {
-    if (alertsStep || emailFrom) go(7);
+    if (alertsStep || emailFrom) go(6);
     else finish();
   }
 
@@ -298,6 +300,7 @@ export function FirstTag() {
         {s.step === 1 && (
           <>
             <h2 className="text-2xl font-semibold tracking-[-0.02em] text-ink-900 text-balance">What do you want to tag first?</h2>
+            <p className="-mt-2 text-base text-muted text-pretty">Pick one to start, or type your own name below.</p>
             <div className="grid grid-cols-2 gap-2 ax:grid-cols-1" role="radiogroup" aria-label="What to tag first">
               {PICKS.map((p) => {
                 const Icon = ICONS[p.icon];
@@ -319,27 +322,25 @@ export function FirstTag() {
                 );
               })}
             </div>
-            {s.pick && (
-              <div className={card}>
-                <Input
-                  name="name"
-                  label="What is it called?"
-                  placeholder="Blue water bottle"
-                  maxLength={80}
-                  value={s.name}
-                  onChange={(e) => setS((p) => ({ ...p, name: e.target.value, styleId: null }))}
-                  hint={NAME_HINT}
-                />
-                <DetailWarning text={s.name} />
-              </div>
-            )}
+            <div className={card}>
+              <Input
+                name="name"
+                label="What do you call it?"
+                placeholder="Blue water bottle"
+                maxLength={80}
+                value={s.name}
+                onChange={(e) => setS((p) => ({ ...p, name: e.target.value, styleId: null }))}
+                hint={s.pick && s.pick !== 'other' ? `${NAME_HINT} You can change the name we filled in.` : NAME_HINT}
+              />
+              <DetailWarning text={s.name} />
+            </div>
             {next('Continue', () => go(2), !nameOk)}
           </>
         )}
 
         {s.step === 2 && (
           <>
-            <h2 className="text-2xl font-semibold tracking-[-0.02em] text-ink-900 text-balance">Add a photo, if you like</h2>
+            <h2 className="text-2xl font-semibold tracking-[-0.02em] text-ink-900 text-balance">A photo and a word for the finder</h2>
             <div className={card}>
               <PhotoUploader householdId={householdId} value={s.photo} onChange={(url) => setS((p) => ({ ...p, photo: url }))} />
               <p className="flex items-start gap-2 text-sm text-muted text-pretty">
@@ -347,13 +348,6 @@ export function FirstTag() {
                 It helps the finder tell it is yours, most of all when many bottles or cases look the same.
               </p>
             </div>
-            {next(s.photo ? 'Continue' : 'Skip the photo', () => go(3))}
-          </>
-        )}
-
-        {s.step === 3 && (
-          <>
-            <h2 className="text-2xl font-semibold tracking-[-0.02em] text-ink-900 text-balance">A word for the finder</h2>
             <div className={card}>
               <Input
                 name="reward"
@@ -387,7 +381,7 @@ export function FirstTag() {
           </>
         )}
 
-        {s.step === 4 && (
+        {s.step === 3 && (
           <>
             <h2 className="text-2xl font-semibold tracking-[-0.02em] text-ink-900 text-balance">Where will the tag go?</h2>
             <p className="text-base text-muted text-pretty">
@@ -430,12 +424,12 @@ export function FirstTag() {
             )}
             {next('Continue', () => {
               if (s.created) rememberTagStyle(s.created.tagId, styleId);
-              go(5);
+              go(4);
             })}
           </>
         )}
 
-        {s.step === 5 && (
+        {s.step === 4 && (
           <>
             <h2 className="text-2xl font-semibold tracking-[-0.02em] text-ink-900 text-balance">{native ? 'Print or share your tag' : 'Print your tag'}</h2>
             <PrintChoices
@@ -444,7 +438,7 @@ export function FirstTag() {
               linkPath={`/app/tags/${s.created?.tagId}/print`}
               onDone={(c) => {
                 if (user) recordStep(user.id, 'print');
-                recordTag(s.created?.tagId, 'printed');
+                recordTag(s.created?.tagId, c === 'print' ? 'printed' : 'downloaded');
                 recordTagPrint({ style: styleId, look: 'clean', paper: paperId, action: c });
               }}
             />
@@ -466,7 +460,7 @@ export function FirstTag() {
               onClick={() => {
                 if (user) recordStep(user.id, 'print');
                 recordTag(s.created?.tagId, 'printed');
-                go(6);
+                go(5);
               }}
               className={buttonClasses({ variant: 'secondary', size: 'lg', block: true })}
             >
@@ -475,7 +469,7 @@ export function FirstTag() {
           </>
         )}
 
-        {s.step === 6 && (
+        {s.step === 5 && (
           <>
             <h2 className="text-2xl font-semibold tracking-[-0.02em] text-ink-900 text-balance">Scan the tag you printed</h2>
             <p className="text-base text-ink-700 text-pretty">
@@ -508,7 +502,7 @@ export function FirstTag() {
           </>
         )}
 
-        {s.step === 7 && !alertsStep && emailFrom && (
+        {s.step === 6 && !alertsStep && emailFrom && (
           <>
             <h2 className="text-2xl font-semibold tracking-[-0.02em] text-ink-900 text-balance">Know when someone writes</h2>
             <p className="text-base text-ink-700 text-pretty">
@@ -519,7 +513,7 @@ export function FirstTag() {
           </>
         )}
 
-        {s.step === 7 && alertsStep && (
+        {s.step === 6 && alertsStep && (
           <>
             <h2 className="text-2xl font-semibold tracking-[-0.02em] text-ink-900 text-balance">Know the moment someone finds it</h2>
             <p className="text-base text-ink-700 text-pretty">
@@ -540,7 +534,7 @@ export function FirstTag() {
         )}
 
         <div className="flex flex-wrap items-center justify-between gap-2">
-          {s.step > 1 && !(s.created && s.step <= 4) ? (
+          {s.step > 1 && !(s.created && s.step <= 3) ? (
             <button type="button" onClick={() => go(s.step - 1)} className={buttonClasses({ variant: 'ghost' })}>Back</button>
           ) : <span />}
           <button type="button" onClick={skipForNow} className={buttonClasses({ variant: 'ghost' })}>Skip for now</button>

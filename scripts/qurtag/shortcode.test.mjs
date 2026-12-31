@@ -6,8 +6,8 @@
  *   - every new tag, and a replacement tag, gets a code of 6 characters from the unambiguous
  *     alphabet with a digit, unique;
  *   - /<code> (any case) redirects to the tag's finder page, and the finder page then opens;
- *   - a code that is not registered, one of the wrong shape, and the code of a replaced tag
- *     answer an honest 404 page, never a redirect;
+ *   - a code that is not registered and one of the wrong shape answer an honest 404 page, and the code
+ *     of a replaced tag a 410 page that says the tag is no longer active (db/short-code-gone.sql); never a redirect;
  *   - guessing is limited: 20 wrong guesses from one visitor, then 429, and another visitor is
  *     unaffected; right codes still work for a visitor that is not over the limit;
  *   - the owner can read the code on their own tag and nobody else's;
@@ -73,7 +73,7 @@ const replaced = await owner.db.rpc('replace_tag', { p_item_id: made.data.item_i
 const newTag = (await owner.db.from('tags').select('public_id, short_code, status')).data?.find((t) => t.public_id === replaced.data?.public_id);
 check('a replacement tag gets its own code', ALPHABET.test(newTag?.short_code ?? '') && newTag.short_code !== code);
 r = await go(`/${code}`, '10.40.3.1');
-check('the code of a replaced tag answers 404', r.status === 404, `${r.status}`);
+check('the code of a replaced tag answers 410 and says the tag is no longer active, not that the code is unknown', r.status === 410 && !r.location && /no longer active/.test(r.text) && !/isn't registered/.test(r.text) && /noindex/.test(r.text), `${r.status}`);
 r = await go(`/${newTag.short_code}`, '10.40.3.1');
 check('the replacement code redirects', r.status === 302 && r.location === `/find/${replaced.data.public_id}`);
 

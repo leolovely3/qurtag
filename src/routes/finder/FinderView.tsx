@@ -257,7 +257,6 @@ export function FinderView() {
 
   const saveBlock = canSave && (
     <div key="save" className="flex flex-col gap-4">
-      <SaveConversation tag={tagId} token={token!} code={code} />
       {(view.emailAvailable || thread?.email_on) && (
         <ReplyEmail
           tag={tagId}
@@ -266,6 +265,7 @@ export function FinderView() {
           onChange={(on) => setView((v) => (v && v.thread ? { ...v, thread: { ...v.thread, email_on: on } } : v))}
         />
       )}
+      <SaveConversation tag={tagId} token={token!} code={code} />
     </div>
   );
 
@@ -339,7 +339,8 @@ export function FinderView() {
     );
 
   // Once the owner has replied, the reply and the box to answer it come first. Until then the
-  // way back to the conversation does. The keys keep a half-written note when the order changes.
+  // ways to hear about the reply (an email, the code and the private link) come first, right under
+  // "Sent", above the box for another note. The keys keep a half-written note when the order changes.
   const sections = !talking
     ? [itemBlock, composerBlock]
     : ownerReplied

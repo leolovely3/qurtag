@@ -144,7 +144,11 @@ export function ReplyEmail({ tag, token, on, onChange }: { tag: string; token: s
   return (
     <form onSubmit={save} className="flex flex-col gap-3 rounded-modal border border-hairline bg-paper p-4" noValidate>
       <div className="flex flex-col gap-1">
-        <h2 className="text-base font-semibold text-ink-900">Get an email when the owner replies (optional)</h2>
+        <h2 className="text-base font-semibold text-ink-900">Want to know when they reply?</h2>
+        <p className="text-sm text-ink-700 text-pretty">
+          The owner may answer in a few minutes or a few days. Leave an email and we tell you when they do, so you do not have
+          to keep this page open. It is optional.
+        </p>
         <p id={`${fieldId}-promise`} className="text-sm text-ink-900 text-pretty">
           {EMAIL_PROMISE}
         </p>
@@ -163,7 +167,7 @@ export function ReplyEmail({ tag, token, on, onChange }: { tag: string; token: s
         placeholder="you@example.com"
         className="min-h-11 w-full rounded-card border border-hairline-strong bg-canvas px-3 text-base text-ink-900 focus:border-ink-900 focus:outline-none"
       />
-      <button type="submit" disabled={busy} className={buttonClasses({ variant: 'secondary', block: true })}>
+      <button type="submit" disabled={busy} className={buttonClasses({ variant: 'primary', block: true })}>
         {busy ? 'Saving…' : 'Email me when they reply'}
       </button>
       {error && (

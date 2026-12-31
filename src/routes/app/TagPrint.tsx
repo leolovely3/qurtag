@@ -97,11 +97,12 @@ export function TagPrint() {
   const paper = PAPERS[paperId];
   const capacity = gridFor(spec, paperId).count;
   const choices = copyChoices(spec, paperId);
-  // Unchosen, the style's few copies; a choice that no longer fits (another style or paper) is cut back.
+  // Unchosen, the style's few copies; a choice that no longer fits the paper is cut back, and kept for when it fits again.
   const count = copies === null ? defaultCopies(spec, paperId) : copiesOnPage(spec, paperId, copies);
 
   useEffect(() => rememberLookAndPaper(look, paperId), [look, paperId]);
-  useEffect(() => setCopies(null), [styleId, paperId]);
+  // Another style starts from its own number of copies; another paper keeps the number chosen (cut back only if it does not fit).
+  useEffect(() => setCopies(null), [styleId]);
 
   const data = useMemo(
     () => ({ finderUrl, shortCode: tag?.short_code ?? null, itemName: item?.name ?? null, showName: spec.showsName && showName }),
@@ -130,7 +131,9 @@ export function TagPrint() {
   function counted(action: PrintAction) {
     recordTagPrint({ style: styleId, look, paper: paperId, action });
     if (tag) rememberTagStyle(tag.id, styleId);
-    if (tag && (action === 'print' || action === 'download_pdf')) recordTag(tag.id, 'printed');
+    if (tag && action === 'print') recordTag(tag.id, 'printed');
+    // A saved PDF is not a print: only "I have printed it" or a Print says so.
+    if (tag && action === 'download_pdf') recordTag(tag.id, 'downloaded');
   }
 
   async function run(kind: 'pdf' | 'png' | 'pdf2', work: () => Promise<void>, action: PrintAction) {

@@ -8,7 +8,9 @@
  *    The local tests read the links a person would have clicked from it.
  *  - Resend, when RESEND_API_KEY is set (server side only; never a VITE_ variable).
  *    From: QURTAG_EMAIL_FROM, by default "QuR Tag <no-reply@qurtag.com>" (the domain must
- *    be verified in Resend). Replies go to info@impactconsulting.ai.
+ *    be verified in Resend). Replies go to `supportAddress()`: QURTAG_SUPPORT_EMAIL (a qurtag.com
+ *    address, so Outlook does not mark a cross-domain Reply-To as junk) or, while that is not set,
+ *    info@impactconsulting.ai. The same address is the footer of every email we send to a person.
  *  - Off otherwise: nothing is sent, and `mailConfigured()` is false. The sign-in
  *    service then confirms new accounts at once (there is no one to send the email),
  *    and the outbox marks its emails done unsent (the note is in the owner's inbox either way). Logs name only the kind
@@ -30,6 +32,18 @@ export interface Mail {
 
 export const OPERATOR = 'Impact Consulting AI LLC';
 export const CONTACT_EMAIL = 'info@impactconsulting.ai';
+
+/**
+ * The address a person can write back to: the Reply-To and the footer of every email sent to a person.
+ * Set QURTAG_SUPPORT_EMAIL to a qurtag.com address (support@qurtag.com) once that address receives mail
+ * and forwards it to the company inbox. It is not the default because qurtag.com has no mail server of
+ * its own yet: a Reply-To nobody receives would lose every reply. The company inbox, CONTACT_EMAIL, is
+ * still where our own notices (reports, contact form) are delivered.
+ */
+export function supportAddress(env: NodeJS.ProcessEnv = process.env): string {
+  const v = env.QURTAG_SUPPORT_EMAIL?.trim();
+  return v && /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(v) ? v : CONTACT_EMAIL;
+}
 export const DEFAULT_FROM = 'QuR Tag <no-reply@qurtag.com>';
 
 export type MailSender = (mail: Mail) => Promise<void>;
@@ -60,7 +74,7 @@ export function resendSender(apiKey: string, from: string): MailSender {
         subject: mail.subject,
         text: mail.text,
         html: mail.html,
-        reply_to: mail.replyTo ?? CONTACT_EMAIL,
+        reply_to: mail.replyTo ?? supportAddress(),
         ...(mail.headers ? { headers: mail.headers } : {}),
         tags: [{ name: 'category', value: mail.kind.replace(/[^a-z0-9_-]/gi, '_') }],
       }),
@@ -96,13 +110,13 @@ export function testAlertMail(to: string, settingsUrl: string): Mail {
     kind: 'test-alert',
     to,
     subject: 'QuR Tag test: this is how you will hear from a finder',
-    text: `${lead}\n\n${after}\n\nTell QuR Tag it arrived: ${settingsUrl}\n\n${OPERATOR}\n${CONTACT_EMAIL}\n`,
+    text: `${lead}\n\n${after}\n\nTell QuR Tag it arrived: ${settingsUrl}\n\n${OPERATOR}\n${supportAddress()}\n`,
     html:
       `<p style="font-size:20px;font-weight:600;margin:0 0 16px">QuR Tag</p>` +
       `<p>${escapeHtml(lead)}</p>` +
       `<p style="color:#555">${escapeHtml(after)}</p>` +
       `<p><a href="${escapeHtml(settingsUrl)}" style="display:inline-block;padding:10px 18px;background:#0A0B0F;color:#fff;border-radius:8px;text-decoration:none">It arrived</a></p>` +
-      `<p style="color:#777;font-size:12px;margin-top:24px">${OPERATOR}<br>${CONTACT_EMAIL}</p>`,
+      `<p style="color:#777;font-size:12px;margin-top:24px">${OPERATOR}<br>${escapeHtml(supportAddress())}</p>`,
   };
 }
 
@@ -134,14 +148,14 @@ export function signInMail(kind: 'verify-email' | 'reset-password', to: string, 
     kind,
     to,
     subject: words.subject,
-    text: `QuR Tag\n\n${words.lead}\n\n${words.button}: ${url}\n\n${words.after}\n\n${OPERATOR}\n${CONTACT_EMAIL}\n`,
+    text: `QuR Tag\n\n${words.lead}\n\n${words.button}: ${url}\n\n${words.after}\n\n${OPERATOR}\n${supportAddress()}\n`,
     html:
       `<p style="font-size:20px;font-weight:600;margin:0 0 16px">QuR Tag</p>` +
       `<p>${escapeHtml(words.lead)}</p>` +
       `<p><a href="${safe}" style="display:inline-block;padding:10px 18px;background:#0A0B0F;color:#fff;border-radius:8px;text-decoration:none">${escapeHtml(words.button)}</a></p>` +
       `<p style="color:#555">Or open this link: ${safe}</p>` +
       `<p style="color:#555">${escapeHtml(words.after)}</p>` +
-      `<p style="color:#777;font-size:12px;margin-top:24px">${OPERATOR}<br>${CONTACT_EMAIL}</p>`,
+      `<p style="color:#777;font-size:12px;margin-top:24px">${OPERATOR}<br>${escapeHtml(supportAddress())}</p>`,
   };
 }
 
@@ -254,13 +268,13 @@ export function familyInviteMail(to: string, inviter: string, joinUrl: string): 
     kind: 'family-invite',
     to,
     subject: `${inviter} invited you to QuR Tag`,
-    text: `${lead}\n\nAccept the invite: ${joinUrl}\n\n${after}\n\n${OPERATOR}\n${CONTACT_EMAIL}\n`,
+    text: `${lead}\n\nAccept the invite: ${joinUrl}\n\n${after}\n\n${OPERATOR}\n${supportAddress()}\n`,
     html:
       `<p>${escapeHtml(lead)}</p>` +
       `<p><a href="${escapeHtml(joinUrl)}" style="display:inline-block;padding:10px 18px;background:#0A0B0F;color:#fff;border-radius:8px;text-decoration:none">Accept the invite</a></p>` +
       `<p style="color:#555">Or open this link: ${escapeHtml(joinUrl)}</p>` +
       `<p style="color:#555">${escapeHtml(after)}</p>` +
-      `<p style="color:#777;font-size:12px;margin-top:24px">${OPERATOR}<br>${CONTACT_EMAIL}</p>`,
+      `<p style="color:#777;font-size:12px;margin-top:24px">${OPERATOR}<br>${escapeHtml(supportAddress())}</p>`,
   };
 }
 

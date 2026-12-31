@@ -9,7 +9,7 @@ import type { Mail } from '../../../server/auth/mailer.ts';
 process.env.QURTAG_BILLING_RATE_PER_ACCOUNT = '1000';
 process.env.QURTAG_BILLING_RATE_PER_IP = '1000';
 const { createBillingRoutes, HourWindow } = await import('../../../server/routes/billing.ts');
-const { fromAddress, testAlertMail } = await import('../../../server/auth/mailer.ts');
+const { fromAddress, testAlertMail, supportAddress, signInMail, familyInviteMail, resendSender, CONTACT_EMAIL } = await import('../../../server/auth/mailer.ts');
 
 const USER = '11111111-2222-4333-8444-555555555555';
 const SESSION = '66666666-7777-4888-9999-000000000000';
@@ -94,4 +94,46 @@ test('the sending address comes from the setting, without its display name', () 
   assert.equal(fromAddress({ QURTAG_EMAIL_FROM: 'QuR Tag <hello@qurtag.com>' } as NodeJS.ProcessEnv), 'hello@qurtag.com');
   const m = testAlertMail('a@b.co', 'https://www.qurtag.com/app/settings#email-check');
   assert.ok(!m.text.includes('—') && !m.html.includes('—'), 'no em dash');
+});
+
+test('the address a person can write back to is a qurtag.com one once it is set, and the company inbox until then', () => {
+  assert.equal(supportAddress({} as NodeJS.ProcessEnv), CONTACT_EMAIL);
+  assert.equal(supportAddress({ QURTAG_SUPPORT_EMAIL: '  support@qurtag.com ' } as NodeJS.ProcessEnv), 'support@qurtag.com');
+  // Something that is not an address never becomes the Reply-To.
+  assert.equal(supportAddress({ QURTAG_SUPPORT_EMAIL: 'support at qurtag' } as NodeJS.ProcessEnv), CONTACT_EMAIL);
+  assert.equal(supportAddress({ QURTAG_SUPPORT_EMAIL: 'a@b.co>\nBcc: x@y.z' } as NodeJS.ProcessEnv), CONTACT_EMAIL);
+});
+
+test('Reply-To and the footer of every email to a person use the support address', async () => {
+  const before = process.env.QURTAG_SUPPORT_EMAIL;
+  process.env.QURTAG_SUPPORT_EMAIL = 'support@qurtag.com';
+  const realFetch = globalThis.fetch;
+  const bodies: Record<string, unknown>[] = [];
+  globalThis.fetch = (async (_url: unknown, init?: { body?: string }) => {
+    bodies.push(JSON.parse(String(init?.body)));
+    return new Response('{}', { status: 200 });
+  }) as typeof fetch;
+  try {
+    const mails = [
+      signInMail('verify-email', 'a@b.co', 'https://www.qurtag.com/x'),
+      signInMail('reset-password', 'a@b.co', 'https://www.qurtag.com/x'),
+      familyInviteMail('a@b.co', 'Dana', 'https://www.qurtag.com/x'),
+      testAlertMail('a@b.co', 'https://www.qurtag.com/x'),
+    ];
+    const send = resendSender('re_unit', 'QuR Tag <no-reply@qurtag.com>');
+    for (const m of mails) {
+      assert.ok(m.text.includes('support@qurtag.com') && m.html.includes('support@qurtag.com'), m.kind);
+      assert.ok(!m.text.includes('impactconsulting.ai') && !m.html.includes('impactconsulting.ai'), `${m.kind} still names the other domain`);
+      await send(m);
+    }
+    assert.equal(bodies.length, mails.length);
+    for (const b of bodies) assert.equal(b.reply_to, 'support@qurtag.com');
+    // A message that names its own Reply-To (the contact form passes the sender's) keeps it.
+    await send({ kind: 'support-request', to: CONTACT_EMAIL, subject: 's', text: 't', html: 'h', replyTo: 'person@example.com' });
+    assert.equal(bodies.at(-1)!.reply_to, 'person@example.com');
+  } finally {
+    globalThis.fetch = realFetch;
+    if (before === undefined) delete process.env.QURTAG_SUPPORT_EMAIL;
+    else process.env.QURTAG_SUPPORT_EMAIL = before;
+  }
 });

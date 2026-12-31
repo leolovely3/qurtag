@@ -33,6 +33,7 @@ test('the quick picks get the style that suits them', () => {
   assert.equal(style('laptop'), 'strip');
   assert.equal(style('instrument'), 'strip');
   assert.equal(style('keys'), 'fob');
+  assert.equal(style('pet'), 'fob');
   assert.equal(style('backpack'), 'bag');
   assert.equal(style('other'), 'sticker');
 });
@@ -44,6 +45,8 @@ test('words typed for something else choose the style', () => {
   assert.equal(recommendStyle('other', 'Carry-on suitcase'), 'bag');
   assert.equal(recommendStyle('other', 'Rain jacket'), 'clothing');
   assert.equal(recommendStyle('other', 'House keys'), 'fob');
+  assert.equal(recommendStyle('other', 'Biscuit the dog'), 'fob');
+  assert.equal(recommendStyle('other', 'Cat collar'), 'fob');
   assert.equal(recommendStyle('bottle', 'Violin case'), 'strip');
   assert.equal(recommendStyle(null, ''), 'sticker');
 });

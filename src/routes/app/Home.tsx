@@ -280,15 +280,6 @@ export function ItemsScreen() {
         </Link>
       )}
 
-      {!loading && items.length > 0 && <GettingStarted
-          itemCount={items.length}
-          firstTag={tagByItemId.get(items[items.length - 1].id) ?? null}
-          joinedFamily={!!membership && membership.household_id !== null && membership.household_id !== membership.own_household_id}
-          onTagChange={() => setTagEvents((n) => n + 1)}
-        />}
-
-      {!loading && items.length > 0 && <EmailReminder itemCount={items.length} />}
-
       {failed && (
         <p role="alert" className="mb-4 rounded-card bg-signal-50 px-4 py-3 text-sm text-signal-700">
           We could not load your things. Pull down or reopen this screen to try again.
@@ -318,6 +309,16 @@ export function ItemsScreen() {
           )}
           <ItemList items={items} tagByItemId={tagByItemId} readOnly={readOnly} />
           <AddItemCard membership={membership} />
+          {/* After the items, so a phone shows the things first and the setup help under them. */}
+          <div className="mt-6">
+            <GettingStarted
+              itemCount={items.length}
+              firstTag={tagByItemId.get(items[items.length - 1].id) ?? null}
+              joinedFamily={!!membership && membership.household_id !== null && membership.household_id !== membership.own_household_id}
+              onTagChange={() => setTagEvents((n) => n + 1)}
+            />
+            <EmailReminder itemCount={items.length} />
+          </div>
           <MoreLinks />
         </>
       )}

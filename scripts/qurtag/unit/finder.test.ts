@@ -82,6 +82,9 @@ test('tokens are 43 random base64url characters and never repeat', () => {
 test('device class is coarse', () => {
   assert.equal(deviceClass('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)'), 'iphone');
   assert.equal(deviceClass('Mozilla/5.0 (Linux; Android 15)'), 'android');
+  assert.equal(deviceClass('Mozilla/5.0 (X11; Linux x86_64) Chrome/130'), 'linux');
+  assert.equal(deviceClass('Mozilla/5.0 (X11; CrOS x86_64 14541.0.0) Chrome/130'), 'chromeos');
+  assert.equal(deviceClass('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)'), 'mac');
   assert.equal(deviceClass(null), 'other');
 });
 
