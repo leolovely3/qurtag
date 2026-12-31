@@ -31,7 +31,7 @@ export const HELP: HelpSection[] = [
       {
         id: 'first-item',
         q: 'How do I add my first item?',
-        a: 'Tap + on Items. Pick what you are tagging, add a photo and a word for the finder if you like, and QuR Tag makes the tag. The walkthrough then helps you print it, stick it on and test it.',
+        a: 'On a phone, tap + at the top of Items; on a computer, press Add item beside the heading. Pick what you are tagging or type its name, add a photo and a word for the finder if you like, and QuR Tag makes the tag. The walkthrough then helps you print it, stick it on and test it.',
         action: { label: 'Add an item', to: '/start/setup' },
       },
       {

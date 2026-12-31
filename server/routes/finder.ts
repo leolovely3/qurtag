@@ -64,6 +64,8 @@ export function deviceClass(userAgent: string | null): string {
   if (/android/.test(ua)) return 'android';
   if (/macintosh|mac os x/.test(ua)) return 'mac';
   if (/windows/.test(ua)) return 'windows';
+  if (/\bcros\b/.test(ua)) return 'chromeos';
+  if (/linux|x11/.test(ua)) return 'linux';
   return 'other';
 }
 

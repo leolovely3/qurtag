@@ -377,7 +377,7 @@ export function ItemDetail() {
                 </span>
               </div>
             </div>
-            {tag && tagState.printed && !tagState.stuck && (
+            {tag && (tagState.printed || tagState.downloaded) && !tagState.stuck && (
               <button
                 type="button"
                 onClick={() => {
@@ -679,6 +679,8 @@ const DEVICE: Record<string, string> = {
   android: 'an Android phone',
   mac: 'a Mac',
   windows: 'a Windows computer',
+  chromeos: 'a Chromebook',
+  linux: 'a Linux computer',
   other: 'a device',
 };
 

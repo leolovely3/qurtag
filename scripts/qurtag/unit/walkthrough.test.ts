@@ -20,9 +20,15 @@ function memory() {
 test('after printing, the item says printed but not stuck on; after "I stuck it on", that it is on', () => {
   const s = memory();
   assert.equal(itemStatus({ locked: false, hasTag: true, progress: tagProgress(s, 't1') }), 'Tag ready to print');
+  markTag(s, 't2', 'downloaded');
+  assert.equal(itemStatus({ locked: false, hasTag: true, progress: tagProgress(s, 't2') }), 'Downloaded, not printed yet', 'a saved PDF is not a print');
   markTag(s, 't1', 'printed');
   assert.equal(itemStatus({ locked: false, hasTag: true, progress: tagProgress(s, 't1') }), 'Printed, not stuck on yet');
-  assert.equal(itemStatus({ locked: false, hasTag: true, progress: tagProgress(s, 't2') }), 'Tag ready to print', 'per tag');
+  assert.equal(itemStatus({ locked: false, hasTag: true, progress: tagProgress(s, 't4') }), 'Tag ready to print', 'per tag');
+  markTag(s, 't2', 'printed');
+  assert.equal(itemStatus({ locked: false, hasTag: true, progress: tagProgress(s, 't2') }), 'Printed, not stuck on yet', 'printing it after saving the PDF');
+  markTag(s, 't2', 'downloaded');
+  assert.equal(itemStatus({ locked: false, hasTag: true, progress: tagProgress(s, 't2') }), 'Printed, not stuck on yet', 'saving the PDF again does not undo it');
   markTag(s, 't1', 'stuck');
   assert.equal(itemStatus({ locked: false, hasTag: true, progress: tagProgress(s, 't1') }), 'Tag is on');
   markTag(s, 't3', 'stuck');

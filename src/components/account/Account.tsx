@@ -4,6 +4,7 @@ import { ChevronRight, CircleHelp } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
 import { fetchMembership, type Membership } from '@/lib/membership';
 import { useMembershipsAvailable } from '@/lib/useMembershipsAvailable';
+import { ITEMS_CHANGED } from '@/lib/queries';
 import { PLAN_INFO } from '../../../server/billing/catalog';
 import { cn } from '@/lib/cn';
 import { axRow, axRowEnd, axRowText } from '@/components/ui/largeText';
@@ -38,9 +39,13 @@ export function usePlanLine(): string | null {
   useEffect(() => {
     if (!user || !memberships) return;
     let cancelled = false;
-    void fetchMembership().then((v) => !cancelled && setM(v));
+    const load = () => void fetchMembership().then((v) => !cancelled && setM(v));
+    load();
+    // An item was made or deleted: read the count again now, not at the next full reload.
+    window.addEventListener(ITEMS_CHANGED, load);
     return () => {
       cancelled = true;
+      window.removeEventListener(ITEMS_CHANGED, load);
     };
   }, [user, memberships]);
   if (!memberships || !m) return null;

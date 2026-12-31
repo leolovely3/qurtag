@@ -73,7 +73,11 @@ logins on the transaction pooler), `QURTAG_DATABASE_CA_CERT`, `QURTAG_AUTH_SECRE
 finders' conversation codes and emails; when it is not set, `QURTAG_AUTH_SECRET` is used, which is what production does). Values are kept in
 `~/Claude/Backups/QurTag/secrets.env` on the founder's Mac. Email: `RESEND_API_KEY` (server side only) and
 `QURTAG_EMAIL_FROM` (default `QuR Tag <no-reply@qurtag.com>`; the domain must be verified in
-Resend). Replies go to info@impactconsulting.ai.
+Resend). Replies go to `QURTAG_SUPPORT_EMAIL` when it is set, which is also the footer of every email to a person;
+until then, to info@impactconsulting.ai. Set it to `support@qurtag.com` **only after** that address receives mail and forwards it
+to info@impactconsulting.ai (qurtag.com has no mail server yet, so first add forwarding, for example Cloudflare Email Routing or
+a Google Workspace alias, and send a test to it). Outlook flags a Reply-To on another domain than the From, so this is the fix for
+confirmation emails landing in Junk.
 
 ### Measures (first-party, aggregate)
 
@@ -412,7 +416,9 @@ the file) and a PDF with trim and bleed boxes, for any online sticker printer. N
 **Short codes** (`db/shortcodes.sql`, rollout step 10): every tag has `short_code`, 6 characters (5 are allowed) from
 `abcdefghjkmnpqrstuvwxyz23456789` (no 0, o, 1, l, i), at least one digit, lower case, unique. A trigger gives each new tag
 its code. `/<code>` (any case) is rewritten by `vercel.json` to `/api/fn?go=<code>` (`server/routes/shortcode.ts`) and
-answers 302 to `/find/<tag>`; an unknown, replaced or switched-off code answers an honest 404 page. The rewrite matches only
+answers 302 to `/find/<tag>`; an unknown code answers an honest 404 page ("This code isn't registered"), and the code of a tag that was
+switched off or replaced answers a 410 page, "This tag is no longer active" (`db/short-code-gone.sql`, rollout step 19, undo
+`db/undo-short-code-gone.sql`; until it is applied that case is the 404). The rewrite matches only
 5 or 6 characters that hold a digit, so it never catches a page of the site. Limits: 30 lookups a minute per network address
 and instance, and in the database 20 wrong guesses per visitor in 10 minutes and 600 in a minute in all, counted under a
 keyed hash of the address. The QR code still holds the full `/find/` address, so a printed tag never depends on the lookup.

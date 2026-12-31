@@ -5,12 +5,12 @@
  * words in it (a lunchbox, a suitcase, a jacket) so the recommendation still fits.
  *
  * The styles are the ones in src/lib/tagLayout.ts: the small sticker for small hard things,
- * the label strip for flat or wide ones, the key fob for keys, the bag tag for bags and
+ * the label strip for flat or wide ones, the key fob for keys and a pet's collar, the bag tag for bags and
  * luggage, the clothing strip for clothes.
  */
 import type { StyleId } from './tagLayout';
 
-export type PickId = 'bottle' | 'laptop' | 'backpack' | 'keys' | 'glasses' | 'instrument' | 'other';
+export type PickId = 'bottle' | 'laptop' | 'backpack' | 'keys' | 'pet' | 'glasses' | 'instrument' | 'other';
 
 export interface Pick {
   id: PickId;
@@ -18,7 +18,7 @@ export interface Pick {
   /** The name put in the item's name box; the person can change it. */
   name: string;
   /** The name of the lucide icon the walkthrough draws for it. */
-  icon: 'GlassWater' | 'Laptop' | 'Backpack' | 'KeyRound' | 'Glasses' | 'Guitar' | 'Sparkles';
+  icon: 'GlassWater' | 'Laptop' | 'Backpack' | 'KeyRound' | 'PawPrint' | 'Glasses' | 'Guitar' | 'Sparkles';
   style: StyleId;
 }
 
@@ -27,6 +27,7 @@ export const PICKS: Pick[] = [
   { id: 'laptop', label: 'Laptop', name: 'Laptop', icon: 'Laptop', style: 'strip' },
   { id: 'backpack', label: 'Backpack', name: 'Backpack', icon: 'Backpack', style: 'bag' },
   { id: 'keys', label: 'Keys', name: 'Keys', icon: 'KeyRound', style: 'fob' },
+  { id: 'pet', label: 'Pet', name: 'Pet collar', icon: 'PawPrint', style: 'fob' },
   { id: 'glasses', label: 'Glasses case', name: 'Glasses case', icon: 'Glasses', style: 'sticker' },
   { id: 'instrument', label: 'Instrument case', name: 'Instrument case', icon: 'Guitar', style: 'strip' },
   { id: 'other', label: 'Something else', name: '', icon: 'Sparkles', style: 'sticker' },
@@ -35,6 +36,7 @@ export const PICKS: Pick[] = [
 /** The first match wins, so the more specific words come first. */
 const BY_WORD: { words: RegExp; style: StyleId }[] = [
   { words: /\b(keys?|keychain|key ?ring|fob)\b/i, style: 'fob' },
+  { words: /\b(pets?|dogs?|puppy|puppies|cats?|kitten|collar|leash)\b/i, style: 'fob' },
   { words: /\b(jackets?|coats?|uniforms?|shirts?|hoodies?|sweaters?|jerseys?|clothes|clothing|scarf|hats?|gloves?)\b/i, style: 'clothing' },
   { words: /\b(glasses|sunglasses|spectacles|eyeglasses)\b/i, style: 'sticker' },
   { words: /\b(wallets?|purses?|cards?)\b/i, style: 'wallet' },

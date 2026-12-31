@@ -5,6 +5,8 @@
  * page of the site) to /api/fn?go=<code>, which lands here:
  *
  *   found          302 to /find/<the tag's public id> (not cached, so a replaced tag stops working at once)
+ *   switched off   410, "This tag is no longer active", for the code of a tag its owner switched off or replaced
+ *                  (the database says 'gone', db/short-code-gone.sql; until that is applied this case is a 404)
  *   not found      404, a plain page that says so ("This code isn't registered"), never a redirect
  *   too many tries 429, a plain page that says to wait
  *
@@ -54,6 +56,13 @@ export function createShortCodeRoute(opts: { query?: Query; env?: NodeJS.Process
       const id = rows[0]?.id;
       if (typeof id === 'string' && TAG_ID.test(id)) {
         return new Response(null, { status: 302, headers: { location: `/find/${id}`, 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' } });
+      }
+      if (id === 'gone') {
+        return page(
+          410,
+          'This tag is no longer active',
+          'Its owner switched this tag off or printed a new one, so it cannot take notes any more. If you have the item, please hand it in where you found it, such as a front desk, staff or lost property.',
+        );
       }
     } catch (e) {
       if ((e as { message?: string })?.message === 'too_many') return tooMany();

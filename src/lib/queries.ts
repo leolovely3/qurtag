@@ -104,12 +104,19 @@ export async function fetchScansForItem(itemId: string, limit = 500): Promise<Sc
   return (data ?? []) as Scan[];
 }
 
+/** Fired on window when the number of the owner's items changed (one was made or deleted), so "Free, 1 of 3 items" is read again. */
+export const ITEMS_CHANGED = 'qurtag:items-changed';
+const itemsChanged = () => {
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event(ITEMS_CHANGED));
+};
+
 export async function deleteItem(itemId: string): Promise<{ ok: true } | { ok: false; error: string }> {
   const { error } = await supabase.from('items').delete().eq('id', itemId);
   if (error) {
     console.error('[QuR Tag] deleteItem', error);
     return { ok: false, error: error.message };
   }
+  itemsChanged();
   return { ok: true };
 }
 
@@ -715,6 +722,7 @@ export async function createItemWithPrintableTag(input: {
     return { error: 'Could not save the item. Check the details and try again.' };
   }
   const r = data as { item_id: string; tag_id: string; public_id: string };
+  itemsChanged();
   return { itemId: r.item_id, tagId: r.tag_id, publicId: r.public_id };
 }
 

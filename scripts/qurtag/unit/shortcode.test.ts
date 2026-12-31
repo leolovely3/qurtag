@@ -63,3 +63,16 @@ test('other methods are refused', async () => {
   const r = await go(new Request('http://x/api/fn?go=k7m2p', { method: 'POST' }), 'k7m2p');
   assert.equal(r.status, 405);
 });
+
+test("the code of a switched-off or replaced tag says the tag is no longer active, and is not a redirect or a 'not registered'", async () => {
+  const go = createShortCodeRoute({ env: {}, query: async () => ({ rows: [{ id: 'gone' }] }) });
+  const r = await go(get('5.5.5.5'), 'k7m2p');
+  assert.equal(r.status, 410);
+  assert.ok(!r.headers.get('location'));
+  assert.match(r.headers.get('cache-control') ?? '', /no-store/);
+  const text = await r.text();
+  assert.match(text, /This tag is no longer active/);
+  assert.doesNotMatch(text, /isn't registered|Check the letters/);
+  assert.match(text, /noindex/);
+  assert.ok(!text.includes('—'), 'no em dash');
+});

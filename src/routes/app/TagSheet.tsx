@@ -225,7 +225,7 @@ export function TagSheet() {
               for (const r of rows) {
                 if ((chosen[r.tag.id] ?? 0) === 0) continue;
                 rememberTagStyle(r.tag.id, styleId);
-                recordTag(r.tag.id, 'printed');
+                recordTag(r.tag.id, c === 'print' ? 'printed' : 'downloaded');
               }
               if (user) recordStep(user.id, 'print');
             }}
